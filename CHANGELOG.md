@@ -1,5 +1,16 @@
 # Historique des versions
 
+## 0.4.1 — Automatisation de la publication
+
+- Ajout de l'intégration continue avec GitHub Actions.
+- Exécution automatique des tests sur les push, PR et tags.
+- Ajout d'un hook pre-commit facultatif.
+- Automatisation de la compilation et de la publication des releases.
+- Distribution de la DLL prête à installer avec son checksum SHA-256.
+- Ajout du profil Rider Publish Release.
+
+Aucune modification du gameplay.
+
 ## 0.4.0 — Réorganisation du code
 
 - Séparation du cycle de vie, des jeux, des diagnostics, de la configuration et du panneau.

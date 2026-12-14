@@ -14,16 +14,16 @@ if (-not $dotnet) { throw 'Install a .NET SDK (not only the runtime), then reope
 $sdks = & dotnet --list-sdks
 if ($LASTEXITCODE -ne 0 -or -not $sdks) { throw 'No .NET SDK installed. Install .NET SDK 6 or newer and reopen PowerShell.' }
 $sdks | Write-Host
-$project = Join-Path $PSScriptRoot 'CasinoRngDebugger.csproj'
+$project = Join-Path $PSScriptRoot 'ScheduleI.ModMenu.csproj'
 & dotnet build $project -c Release "-p:GameDir=$GameDir" --nologo
 if ($LASTEXITCODE -ne 0) { throw "Build failed (exit $LASTEXITCODE). Send the build output for diagnosis." }
-$dll = Join-Path $PSScriptRoot 'bin\Release\net6.0\CasinoRngDebugger.dll'
+$dll = Join-Path $PSScriptRoot 'bin\Release\net6.0\ScheduleI.ModMenu.dll'
 if (-not (Test-Path -LiteralPath $dll)) { throw "Build output not found: $dll" }
 Write-Host "DLL: $dll"
 if ($Install) {
     if (Get-Process -Name 'Schedule I' -ErrorAction SilentlyContinue) { throw 'Close Schedule I before installing the mod.' }
     $mods = Join-Path $GameDir 'Mods'
     if (-not (Test-Path -LiteralPath $mods -PathType Container)) { throw "Mods folder not found: $mods" }
-    Copy-Item -LiteralPath $dll -Destination (Join-Path $mods 'CasinoRngDebugger.dll') -Force
-    Write-Host "Installed: $mods\CasinoRngDebugger.dll"
+    Copy-Item -LiteralPath $dll -Destination (Join-Path $mods 'ScheduleI.ModMenu.dll') -Force
+    Write-Host "Installed: $mods\ScheduleI.ModMenu.dll"
 }

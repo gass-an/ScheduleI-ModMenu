@@ -1,4 +1,4 @@
-# CasinoRngDebugger 0.3.5 — Schedule I 0.4.7f12 / MelonLoader 0.7.3
+﻿# ScheduleI.ModMenu 0.3.5 — Schedule I 0.4.7f12 / MelonLoader 0.7.3
 
 Prototype pour sauvegarde solo ou coop privee avec accord de tous. Demarre en mode Normal. Les 13 hooks de diagnostic sont conserves. Cette revision n'a pas ete compilee ni executee sous Windows.
 
@@ -21,13 +21,13 @@ Fermer le jeu, extraire dans un dossier distinct, verifier le code et Build.ps1.
 
 `powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\Build.ps1 -Install`
 
-SDK .NET 6.0.428 compatible. Le script remplace la DLL precedente. Verifier version 0.3.5 et les hooks au demarrage. Revenir a Normal avec F6 ou retirer Mods/CasinoRngDebugger.dll jeu ferme.
+SDK .NET 6.0.428 compatible. Le script remplace la DLL precedente. Verifier version 0.3.5 et les hooks au demarrage. Revenir a Normal avec F6 ou retirer Mods/ScheduleI.ModMenu.dll jeu ferme.
 
 ## Tests
 
 Sauvegarde de test : F6 3 tirages, F7 10 tirages, F9 10 tirages. Puis F10 3 tirages et F11 3 tirages : attendre Seven/Seven/Seven et gain brut 100 fois la mise, soit un gain net de 99 fois la mise si le paiement normal fonctionne. F6 revient au comportement original. En coop privee avec accord, alterner hote/invite sur la meme machine. F7 : hote corrige, invite normal. F9 : les deux corriges si le chemin serveur est intercepte. F10 : seul hote jackpot ; F11 : hote et invites jackpot si le chemin serveur fonctionne. Comparer les trois symboles finaux sur chaque PC et le solde avant/apres. Une perte ou une difference de solde invalide la garantie. Quitter normalement et envoyer CSV et log MelonLoader. Les lignes SpinMode et GetRandomSymbol identifient le scope, la prediction et les symboles modifies.
 
-CSV : Schedule I/UserData/CasinoRngDebugger/casino-*.csv. Les hooks peuvent perturber les timings ; l'interface et la correction en coop restent a valider. Aucun changement direct de sauvegarde, pas d'acces reseau propre au mod.
+CSV : Schedule I/UserData/ScheduleI-ModMenu/casino-*.csv. Les hooks peuvent perturber les timings ; l'interface et la correction en coop restent a valider. Aucun changement direct de sauvegarde, pas d'acces reseau propre au mod.
 
 
 ## Correctif 0.3.2 : diagnostic cartes reduit
@@ -44,7 +44,7 @@ Les hooks machines deja existants ajoutent machine (pointeur valable seulement d
 
 Attendu au lancement : 13/13 machines, 27/27 cartes, Money diagnostics ready: 1/1 hook (read-only). Total 41. Tester d'abord le chargement d'une sauvegarde de test en Normal. En coop privee avec accord, une seule machine et un seul joueur a la fois : 3 tirages hote Normal, 3 invite Normal, 3 invite Tous, 3 invite Jackpot Tous. Noter la mise, le solde cash avant/apres et les symboles finaux vus sur chaque PC pour chaque tirage. Aucune installation chez les invites. Les logs hote ne peuvent pas reveler les appels executes exclusivement sur un PC invite. Ne pas utiliser les compteurs de correction comme preuve de paiement.
 
-En cas de crash : fermer le jeu et desactiver la DLL. Pour isoler uniquement le nouveau hook de solde, creer UserData/CasinoRngDebugger/disable-money-trace.txt avant de relancer ; le supprimer pour reactiver ce hook au prochain demarrage. Les enrichissements des hooks machines restent actifs.
+En cas de crash : fermer le jeu et desactiver la DLL. Pour isoler uniquement le nouveau hook de solde, creer UserData/ScheduleI-ModMenu/disable-money-trace.txt avant de relancer ; le supprimer pour reactiver ce hook au prochain demarrage. Les enrichissements des hooks machines restent actifs.
 
 Le nouveau code de diagnostic n'a pas ete compile ni teste sous Windows. Signatures et noms de types compares aux assemblies IL2CPP fournis.
 
@@ -52,7 +52,7 @@ Le nouveau code de diagnostic n'a pas ete compile ni teste sous Windows. Signatu
 
 Le journal 0.3.2 s'arrete sans exception et ne permet pas d'identifier le hook fautif. Cette version conserve seulement 5 hooks Blackjack (DrawCard, GetHandScore, HitClicked, StandClicked, LocalPlayerReadyForInput), et les 14 hooks Ride the Bus de 0.3.3. Les 13 hooks slots et le hook financier restent inchanges. Total attendu : 33 hooks. Les traces Blackjack sont videes vers le fichier a chaque entree/sortie sur le thread principal. Cela peut ajouter des latences de diagnostic et ne garantit pas la persistance en cas de crash natif. Les noms de methodes sont maintenant correctement echappes en CSV.
 
-Pour isoler un jeu sans recompiler, creer un fichier vide `disable-blackjack-trace.txt` ou `disable-rtb-trace.txt` dans `UserData/CasinoRngDebugger/`, jeu ferme. Supprimer le fichier pour reactiver les hooks au prochain lancement. Le fichier `disable-money-trace.txt` reste supporte. Tester une sauvegarde locale avant une session multijoueur. Le build et le runtime Windows ne sont pas valides ici.
+Pour isoler un jeu sans recompiler, creer un fichier vide `disable-blackjack-trace.txt` ou `disable-rtb-trace.txt` dans `UserData/ScheduleI-ModMenu/`, jeu ferme. Supprimer le fichier pour reactiver les hooks au prochain lancement. Le fichier `disable-money-trace.txt` reste supporte. Tester une sauvegarde locale avant une session multijoueur. Le build et le runtime Windows ne sont pas valides ici.
 
 ## 0.3.5 - isolation du crash Ride the Bus
 

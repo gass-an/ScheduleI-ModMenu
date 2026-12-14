@@ -12,10 +12,10 @@ using MelonLoader;
 using UnityEngine;
 using URandom = UnityEngine.Random;
 
-[assembly: MelonInfo(typeof(CasinoRngDebugger.DebuggerMod), "CasinoRngDebugger", "0.3.5", "Local diagnostics", "")]
+[assembly: MelonInfo(typeof(ScheduleI.ModMenu.DebuggerMod), "ScheduleI-ModMenu", "0.3.5", "Local diagnostics", "")]
 [assembly: MelonGame("TVGS", "Schedule I")]
 
-namespace CasinoRngDebugger;
+namespace ScheduleI.ModMenu;
 
 public sealed class DebuggerMod : MelonMod
 {
@@ -24,7 +24,7 @@ public sealed class DebuggerMod : MelonMod
         try
         {
             string game = Path.GetDirectoryName(Environment.ProcessPath!) ?? Environment.CurrentDirectory;
-            string dir = Path.Combine(game, "UserData", "CasinoRngDebugger");
+            string dir = Path.Combine(game, "UserData", "ScheduleI-ModMenu");
             TraceLog.Open(dir);
             LoggerInstance.Msg("CSV: " + TraceLog.FilePath);
         }

@@ -1,10 +1,14 @@
 # ScheduleI-ModMenu
 
+[![CI](https://github.com/gass-an/ScheduleI-ModMenu/actions/workflows/ci.yml/badge.svg)](https://github.com/gass-an/ScheduleI-ModMenu/actions/workflows/ci.yml)
+
 Mod de casino pour Schedule I 0.4.7f12 sous Windows x64, avec MelonLoader 0.7.3 et Unity IL2CPP. Utiliser une sauvegarde de test en solo ou en coopération privée avec l’accord de tous. Le mod démarre en mode Normal.
 
 ## Compiler
 
 Installer le SDK .NET 6 (6.0.428 testé) et lancer une première fois le jeu avec MelonLoader pour disposer des assemblies IL2CPP locales. Le projet utilise C# 10 et référence les DLL dans `MelonLoader/net6` et `MelonLoader/Il2CppAssemblies`.
+
+La compilation complète exige actuellement les DLL MelonLoader et les assemblies IL2CPP générées localement par le jeu. La CI publique exécute les tests autonomes et vérifie les tags. Elle ne compile pas le mod.
 
 Depuis la racine, choisir une des commandes suivantes selon l’installation du jeu.
 
@@ -17,6 +21,8 @@ dotnet build -c Release
 Dans Rider, **Build Release** lance le script sans installation. **Build & Install** utilise explicitement `-Install` et remplace la DLL du mod.
 
 ## Installer
+
+Les utilisateurs qui ne souhaitent pas compiler peuvent télécharger `ScheduleI.ModMenu.dll` et `ScheduleI.ModMenu.dll.sha256` depuis les [GitHub Releases](https://github.com/gass-an/ScheduleI-ModMenu/releases). Vérifier le SHA-256, fermer le jeu et copier la DLL dans `Schedule I/Mods/`.
 
 Jeu fermé, exécuter cette commande depuis la racine du dépôt pour compiler et installer le mod en remplaçant la DLL précédente.
 
@@ -82,3 +88,18 @@ Exécuter `dotnet run --project Tests -c Release` pour vérifier les calculs et 
 - `Tools/` et `Tests/` contiennent l’analyse Python et les tests .NET autonomes.
 
 Voir [l’historique des versions](CHANGELOG.md). Garder les DLL, journaux, CSV et dumps mémoire hors du dépôt.
+
+## Publication pour les mainteneurs
+
+Installer GitHub CLI, s’authentifier avec `gh auth login` et disposer du SDK .NET 6 et des dépendances locales du jeu. Le hook de tests avant commit est facultatif et s’active ainsi.
+
+```powershell
+git config core.hooksPath .githooks
+dotnet run --project Tests/Tests.csproj -c Release
+.\Release.ps1 -DryRun
+.\Release.ps1 -Version 0.4.1
+```
+
+Le hook bloque le commit si les tests échouent. Pour publier, modifier d’abord la version du projet et la section correspondante de `CHANGELOG.md`, puis committer et pousser ces changements sur `main`. La commande `-Version` doit correspondre exactement au projet. Sans cet argument, `Release.ps1` récupère la version du projet, comme le profil Rider **Publish Release**. Ce profil effectue la publication réelle.
+
+Le script exige une branche `main` propre et identique à `origin/main`. Il teste, compile sans installer, vérifie la version de la DLL et son checksum SHA-256, puis crée et pousse le tag annoté. Il attend la réussite de la CI du tag avant de créer la GitHub Release avec la DLL, le checksum et les notes du changelog. Il affiche l’URL publiée. Un tag existant est accepté uniquement s’il pointe vers le commit compilé. Une release déjà créée est conservée et son URL est affichée, ce qui permet de relancer le script après une interruption. `-DryRun` réalise les vérifications et la compilation sans créer de tag ou de release ni pousser. Utiliser `-GameDir 'D:\SteamLibrary\steamapps\common\Schedule I'` si le jeu est installé ailleurs. Aucun runner auto-hébergé ni DLL du jeu n’est utilisé par la CI publique.

@@ -1,9 +1,10 @@
+using ScheduleI.ModMenu.Configuration;
 using System.Globalization;
 using System.Reflection;
 using HarmonyLib;
 using Il2CppScheduleOne.Money;
 
-namespace ScheduleI.ModMenu;
+namespace ScheduleI.ModMenu.Diagnostics;
 
 // Diagnostics only: no balance writes, no RPC hooks, no changes to arguments or return values.
 internal static class MoneyTrace
@@ -11,7 +12,7 @@ internal static class MoneyTrace
     private const string Label = "MoneyManager.ChangeCashBalance";
     public static void Install(HarmonyLib.Harmony harmony, string dir, Action<string> info, Action<string> warn)
     {
-        if (File.Exists(Path.Combine(dir, "disable-money-trace.txt")))
+        if (File.Exists(Path.Combine(dir, ModSettings.DisableMoney)))
         {
             info("Money diagnostics disabled by disable-money-trace.txt");
             return;

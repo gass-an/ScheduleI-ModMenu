@@ -112,7 +112,7 @@ try {
     do {
         $runsJson = Get-CheckedOutput gh @('run', 'list', '--repo', $repo, '--workflow', 'ci.yml', '--event', 'push',
             '--commit', $commit, '--json', 'databaseId,headSha,headBranch,status,conclusion', '--limit', '100')
-        $run = @($runsJson | ConvertFrom-Json | Where-Object {
+        $run = @(($runsJson | ConvertFrom-Json) | Where-Object {
             $_.headSha -ceq $commit -and $_.headBranch -ceq $tag
         } | Select-Object -First 1)
         if ($run.Count -gt 0) {
@@ -129,7 +129,7 @@ try {
 
     # A previous attempt may have stopped after creating a draft or uploading one asset.
     $releaseList = Get-CheckedOutput gh @('release', 'list', '--repo', $repo, '--limit', '1000', '--json', 'tagName')
-    $existingRelease = @($releaseList | ConvertFrom-Json | Where-Object { $_.tagName -ceq $tag } |
+    $existingRelease = @(($releaseList | ConvertFrom-Json) | Where-Object { $_.tagName -ceq $tag } |
         Select-Object -First 1)
     if ($existingRelease.Count -eq 0) {
         $notes = Join-Path ([System.IO.Path]::GetTempPath()) ("ScheduleI-ModMenu-$tag-$PID-notes.md")

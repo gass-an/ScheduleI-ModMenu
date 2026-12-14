@@ -1,39 +1,17 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
-using System.Text;
-using System.Threading;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppScheduleOne.Casino;
 using Il2CppFishNet.Connection;
-using MelonLoader;
-using UnityEngine;
-using URandom = UnityEngine.Random;
+using ScheduleI.ModMenu.Diagnostics;
 
-[assembly: MelonInfo(typeof(ScheduleI.ModMenu.DebuggerMod), "ScheduleI-ModMenu", "0.3.5", "Local diagnostics", "")]
-[assembly: MelonGame("TVGS", "Schedule I")]
+namespace ScheduleI.ModMenu.Casino.Slots;
 
-namespace ScheduleI.ModMenu;
-
-public sealed class DebuggerMod : MelonMod
+public static class Hooks
 {
-    public override void OnInitializeMelon()
+    internal static void Install(HarmonyLib.Harmony harmony, Action<string> info, Action<string> warn)
     {
-        try
-        {
-            string game = Path.GetDirectoryName(Environment.ProcessPath!) ?? Environment.CurrentDirectory;
-            string dir = Path.Combine(game, "UserData", "ScheduleI-ModMenu");
-            TraceLog.Open(dir);
-            LoggerInstance.Msg("CSV: " + TraceLog.FilePath);
-        }
-        catch (Exception e)
-        {
-            LoggerInstance.Error("Cannot open diagnostic log: " + e);
-            return;
-        }
-
         int ok = 0;
         foreach (var spec in Hooks.Specs)
         {
@@ -52,140 +30,19 @@ public sealed class DebuggerMod : MelonMod
                     _ => null
                 };
                 var finalizer = finalizerName == null ? null : new HarmonyMethod(typeof(Hooks).GetMethod(finalizerName, flags)!);
-                HarmonyInstance.Patch(methods[0], new HarmonyMethod(prefix), new HarmonyMethod(postfix), finalizer: finalizer);
+                harmony.Patch(methods[0], new HarmonyMethod(prefix), new HarmonyMethod(postfix), finalizer: finalizer);
                 CasinoModes.MarkHook(spec.Target);
-                LoggerInstance.Msg("Hook OK: " + spec.Target);
+                info("Hook OK: " + spec.Target);
                 ok++;
             }
             catch (Exception e)
             {
-                LoggerInstance.Warning($"Hook unavailable: {spec.Target}: {e.GetType().Name}: {e.Message}");
+                warn($"Hook unavailable: {spec.Target}: {e.GetType().Name}: {e.Message}");
             }
         }
-        LoggerInstance.Msg($"Diagnostics ready: {ok}/{Hooks.Specs.Length} hooks. Private test save only.");
-        CasinoModes.Initialize(LoggerInstance.Msg);
-        // Separate, read-only instrumentation. Slot-machine hooks and modes stay unchanged.
-        try { CardTrace.Install(HarmonyInstance, LoggerInstance.Msg, LoggerInstance.Warning); }
-        catch (Exception e) { LoggerInstance.Warning("Card diagnostics initialization failed: " + e); }
-        try { MoneyTrace.Install(HarmonyInstance, dir: Path.GetDirectoryName(TraceLog.FilePath)!, info: LoggerInstance.Msg, warn: LoggerInstance.Warning); }
-        catch (Exception e) { LoggerInstance.Warning("Money diagnostics initialization failed: " + e.Message); }
+        info($"Diagnostics ready: {ok}/{Hooks.Specs.Length} hooks. Private test save only.");
     }
 
-    public override void OnUpdate()
-    {
-        TraceLog.FlushIfDue();
-        CasinoModes.Update();
-    }
-    public override void OnGUI() => CasinoModes.Draw();
-    public override void OnDeinitializeMelon()
-    {
-        CasinoModes.Reset();
-        TraceLog.Close();
-    }
-}
-
-internal static class TraceLog
-{
-    private static readonly ConcurrentQueue<string> Queue = new();
-    private static StreamWriter? writer;
-    private static long origin, sequence, callId, nextFlush;
-    private static int mainThread, pending, dropped;
-    private static volatile bool active;
-    public static string FilePath { get; private set; } = "";
-    public static bool IsMainThread => Environment.CurrentManagedThreadId == mainThread;
-
-    public static void Open(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        FilePath = Path.Combine(directory, "casino-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture) + ".csv");
-        writer = new StreamWriter(FilePath, false, new UTF8Encoding(false), 65536);
-        writer.WriteLine("seq,call_id,time_us,frame,thread,method,phase,rng_s0,rng_s1,rng_s2,rng_s3,detail");
-        writer.Flush();
-        origin = Stopwatch.GetTimestamp();
-        mainThread = Environment.CurrentManagedThreadId;
-        nextFlush = origin;
-        active = true;
-    }
-
-    public static long Enter(string method, string detail = "")
-    {
-        long id = Interlocked.Increment(ref callId);
-        Capture(id, method, "enter", detail);
-        return id;
-    }
-    public static void Exit(long id, string method, string detail = "") => Capture(id, method, "exit", detail);
-
-    private static void Capture(long id, string method, string phase, string detail)
-    {
-        if (!active) return;
-        try
-        {
-            long stamp = Stopwatch.GetTimestamp();
-            long seq = Interlocked.Increment(ref sequence);
-            long us = (long)((stamp - origin) * (1_000_000.0 / Stopwatch.Frequency));
-            int thread = Environment.CurrentManagedThreadId;
-            int frame = -1;
-            string rng = ",,,";
-            // Unity getters must run on the game thread. Never change the RNG.
-            if (thread == mainThread)
-            {
-                try
-                {
-                    frame = Time.frameCount;
-                    var s = URandom.state;
-                    rng = $"{unchecked((uint)s.s0):X8},{unchecked((uint)s.s1):X8},{unchecked((uint)s.s2):X8},{unchecked((uint)s.s3):X8}";
-                }
-                catch (Exception e) { detail += ";snapshot_error=" + e.GetType().Name; }
-            }
-            else detail += ";snapshot_skipped_nonmain_thread";
-            if (Interlocked.Increment(ref pending) > 20000)
-            {
-                Interlocked.Decrement(ref pending);
-                Interlocked.Increment(ref dropped);
-                return;
-            }
-            Queue.Enqueue(FormattableString.Invariant($"{seq},{id},{us},{frame},{thread},{Escape(method)},{phase},{rng},{Escape(detail)}"));
-            // Flush Blackjack trace entries immediately on the game thread, before
-            // returning control to native code. Other events use the periodic flush.
-            if (thread == mainThread && method.StartsWith("Blackjack", StringComparison.Ordinal)) Flush();
-        }
-        catch { /* A diagnostic hook must not interrupt the original method. */ }
-    }
-    private static string Escape(string text) => "\"" + text.Replace("\"", "\"\"").Replace("\r", " ").Replace("\n", " ") + "\"";
-
-    public static void FlushIfDue()
-    {
-        if (!active || Stopwatch.GetTimestamp() < nextFlush) return;
-        nextFlush = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2;
-        Flush();
-    }
-    private static void Flush()
-    {
-        try
-        {
-            if (writer == null) return;
-            while (Queue.TryDequeue(out var row))
-            {
-                Interlocked.Decrement(ref pending);
-                writer.WriteLine(row);
-            }
-            int lost = Interlocked.Exchange(ref dropped, 0);
-            if (lost != 0) writer.WriteLine($"0,0,0,-1,0,diagnostic,warning,,,,,\"dropped={lost}\"");
-            writer.Flush();
-        }
-        catch { active = false; }
-    }
-    public static void Close()
-    {
-        active = false;
-        Flush();
-        try { writer?.Dispose(); } catch { }
-        writer = null;
-    }
-}
-
-public static class Hooks
-{
     internal record Spec(string Target, int Arity, string Prefix, string Postfix);
     internal static readonly Spec[] Specs = {
         new("HandleInteracted", 0, nameof(HandlePre), nameof(HandlePost)),

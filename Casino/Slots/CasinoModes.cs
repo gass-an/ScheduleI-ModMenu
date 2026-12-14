@@ -1,17 +1,17 @@
-﻿using System.Reflection;
+using ScheduleI.ModMenu.Diagnostics;
+using System.Reflection;
 using Il2CppScheduleOne.Casino;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using URandom = UnityEngine.Random;
 
-namespace ScheduleI.ModMenu;
+namespace ScheduleI.ModMenu.Casino.Slots;
 
 // Only operates on the fictional slot machines in a private test game.
 internal static class CasinoModes
 {
     internal enum Mode { Normal, Me, Everyone, JackpotMe, JackpotEveryone }
     private static Mode mode = Mode.Normal;
-    private static bool visible = true, guiFailed, inputFailed;
     private static readonly HashSet<string> Installed = new();
     private static readonly PropertyInfo? ServerProperty = typeof(SlotMachine).GetProperty(
         "IsServerInitialized", BindingFlags.Public | BindingFlags.Instance);
@@ -53,10 +53,10 @@ internal static class CasinoModes
         mode = Mode.Normal;
         Say($"Casino modes: Normal par defaut. Moi disponible={MeReady}; Tous disponible={EveryoneReady}. F6/F7/F9 gains, F10/F11 jackpots, F8 menu.");
     }
-    private static void Say(string text) { try { log?.Invoke(text); } catch { } }
+    internal static void Say(string text) { try { log?.Invoke(text); } catch { } }
     private static bool IsServer(SlotMachine machine) => ServerProperty?.GetValue(machine) is true;
     private static bool MainThread => Environment.CurrentManagedThreadId == mainThread;
-    private static void SetMode(Mode value)
+    internal static void SetMode(Mode value)
     {
         if ((IsMe(value) && !MeReady) || (IsEveryone(value) && !EveryoneReady))
         { last = "Mode indisponible : hook ou autorite serveur"; return; }
@@ -64,7 +64,7 @@ internal static class CasinoModes
         last = "Mode : " + ModeName(value);
         Say(last);
     }
-    private static string ModeName(Mode value) => value switch { Mode.Me => "Moi (gains forces)", Mode.Everyone => "Tous (gains forces)", Mode.JackpotMe => "Jackpot Moi", Mode.JackpotEveryone => "Jackpot Tous", _ => "Normal" };
+    internal static string ModeName(Mode value) => value switch { Mode.Me => "Moi (gains forces)", Mode.Everyone => "Tous (gains forces)", Mode.JackpotMe => "Jackpot Moi", Mode.JackpotEveryone => "Jackpot Tous", _ => "Normal" };
 
     public static void Update()
     {
@@ -75,60 +75,24 @@ internal static class CasinoModes
             SetMode(Mode.Normal);
             Say("Scope de tirage incomplet : retour au mode normal.");
         }
-        if (inputFailed) return;
-        try
-        {
-            if (Input.GetKeyDown(KeyCode.F8)) visible = !visible;
-            if (Input.GetKeyDown(KeyCode.F6)) SetMode(Mode.Normal);
-            if (Input.GetKeyDown(KeyCode.F7)) SetMode(Mode.Me);
-            if (Input.GetKeyDown(KeyCode.F9)) SetMode(Mode.Everyone);
-            if (Input.GetKeyDown(KeyCode.F10)) SetMode(Mode.JackpotMe);
-            if (Input.GetKeyDown(KeyCode.F11)) SetMode(Mode.JackpotEveryone);
-        }
-        catch (Exception ex) { inputFailed = true; Say("Raccourcis indisponibles : " + ex.Message); }
     }
 
-    public static void Draw()
-    {
-        if (!visible || guiFailed) return;
-        try
-        {
-            float x = Math.Max(8f, Screen.width - 382f), y = 16f;
-            GUI.Box(new Rect(x,y,366,254), "Casino - Safe Spin / Jackpot v0.3.5");
-            GUI.Label(new Rect(x+12,y+25,342,22), "Mode : " + ModeName(mode));
-            if (GUI.Button(new Rect(x+12,y+51,108,29), "Normal [F6]")) SetMode(Mode.Normal);
-            if (GUI.Button(new Rect(x+126,y+51,108,29), "Moi [F7]")) SetMode(Mode.Me);
-            if (GUI.Button(new Rect(x+240,y+51,114,29), "Tous [F9]")) SetMode(Mode.Everyone);
-            if (GUI.Button(new Rect(x+12,y+86,168,30), "Jackpot Moi [F10]")) SetMode(Mode.JackpotMe);
-            if (GUI.Button(new Rect(x+186,y+86,168,30), "Jackpot Tous [F11]")) SetMode(Mode.JackpotEveryone);
-            GUI.Label(new Rect(x+12,y+120,342,22), $"Corrections gains : Moi {localAdjusted} / Tous {allAdjusted}");
-            GUI.Label(new Rect(x+12,y+142,342,22), $"Corrections jackpots : Moi {localJackpots} / Tous {allJackpots}");
-            GUI.Label(new Rect(x+12,y+164,342,22), last);
-            GUI.Label(new Rect(x+12,y+190,342,22), "F8 : afficher / masquer");
-            GUI.Label(new Rect(x+12,y+215,342,22), "Hote/solo ; coop avec accord");
-        }
-        catch (Exception ex) { guiFailed = true; Say("Interface indisponible : " + ex.Message); }
-    }
+    internal static Mode CurrentMode => mode;
+    internal static string Last => last;
+    internal static int LocalAdjusted => localAdjusted;
+    internal static int AllAdjusted => allAdjusted;
+    internal static int LocalJackpots => localJackpots;
+    internal static int AllJackpots => allJackpots;
 
     // The game uses a global Xorshift128. Copy the four words, never write Random.state.
     private static int[] Predict()
     {
         var s = URandom.state;
-        uint x=unchecked((uint)s.s0), y=unchecked((uint)s.s1), z=unchecked((uint)s.s2), w=unchecked((uint)s.s3);
-        if ((x|y|z|w)==0) throw new InvalidOperationException("RNG state is zero");
-        var result = new int[3];
-        for (int i=0; i<3; i++)
-        {
-            uint t=x^(x<<11); x=y; y=z; z=w; w=w^(w>>19)^t^(t>>8);
-            result[i]=(int)(w%6u);
-        }
-        return result;
+        return SlotRules.Predict(unchecked((uint)s.s0), unchecked((uint)s.s1),
+            unchecked((uint)s.s2), unchecked((uint)s.s3));
     }
-    // Validated mini-win: all three symbols are fruits (0..3). Bell/Seven triples also win.
-    private static bool Wins(int[] a) => (a[0]<4 && a[1]<4 && a[2]<4) || (a[0]==a[1] && a[1]==a[2]);
     private const int Seven = (int)SlotMachine.ESymbol.Seven;
-    private static bool IsTripleSeven(int[] a) => a[0]==Seven && a[1]==Seven && a[2]==Seven;
-    private static bool NeedsCorrection(Mode selected, int[] a) => IsJackpot(selected) ? !IsTripleSeven(a) : !Wins(a);
+    private static bool NeedsCorrection(Mode selected, int[] a) => IsJackpot(selected) ? !SlotRules.IsTripleSeven(a, Seven) : !SlotRules.Wins(a);
     private static SlotMachine.ESymbol Replacement(Mode selected, int i) => (SlotMachine.ESymbol)(IsJackpot(selected) ? Seven : i);
     private static string Show(int[] a) => string.Join("/", a.Select(v => ((SlotMachine.ESymbol)v).ToString()));
     private static void Fail(Exception ex)
@@ -228,4 +192,3 @@ internal static class CasinoModes
     }
     public static void Reset() { mode=Mode.Normal; current=null; local=null; }
 }
-

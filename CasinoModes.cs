@@ -4,7 +4,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using URandom = UnityEngine.Random;
 
-namespace CasinoRngDebugger;
+namespace ScheduleI.ModMenu;
 
 // Only operates on the fictional slot machines in a private test game.
 internal static class CasinoModes

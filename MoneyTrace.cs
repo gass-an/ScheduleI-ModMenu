@@ -3,7 +3,7 @@ using System.Reflection;
 using HarmonyLib;
 using Il2CppScheduleOne.Money;
 
-namespace CasinoRngDebugger;
+namespace ScheduleI.ModMenu;
 
 // Diagnostics only: no balance writes, no RPC hooks, no changes to arguments or return values.
 internal static class MoneyTrace

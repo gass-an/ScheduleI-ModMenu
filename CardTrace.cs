@@ -5,7 +5,7 @@ using Il2CppScheduleOne.Casino;
 using Il2CppScheduleOne.Casino.UI;
 using Il2CppInterop.Runtime.InteropTypes;
 
-namespace CasinoRngDebugger;
+namespace ScheduleI.ModMenu;
 
 // Blackjack and Ride the Bus: observation only. No writes, no skipped originals,
 // no changes to arguments, results, cards, player balances or RNG state.

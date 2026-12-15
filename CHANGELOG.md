@@ -1,6 +1,6 @@
 # Historique des versions
 
-## À venir — préparation de la 0.4.2
+## 0.4.2 - UI
 
 - Thème sombre et accents verts pour le menu IMGUI.
 - Barre de titre avec version et fermeture, onglets colorés, sections Slots et compteurs plus lisibles.

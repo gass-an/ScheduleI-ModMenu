@@ -1,0 +1,41 @@
+# Fonctionnement des modes Slots et diagnostics
+
+Ce document conserve les détails techniques utiles à l’analyse du mod. Pour installer la DLL publiée, voir le [README](README.md). Pour compiler et publier, voir [RELEASE.md](RELEASE.md).
+
+## Modes des machines à sous
+
+Le mod démarre en **Normal** et ne déclenche pas de tirage automatique. Dans **Casino → Slots**, **Gains** préserve les gains prédits et remplace les pertes admissibles par Cherry/Lemon/Grape (gain brut attendu ×2). **Jackpot** vise trois Seven (gain brut attendu ×100), y compris à la place de gains inférieurs. Le jeu conserve ses trois appels RNG et calcule lui-même le paiement ; le mod n’écrit directement ni dans le solde ni dans `Random.state`.
+
+**Moi** cible l’interaction locale synchrone de l’hôte, sur la même machine et la même frame. Les requêtes différées ou distantes sont exclues. **Tous** nécessite l’autorité du serveur et vise les tirages interceptés côté serveur, invités compris. Une divergence de prédiction ramène **Gains** à Normal pour les tirages suivants ; une divergence seule ne désactive pas **Jackpot**. Une vérification supplémentaire examine les symboles dans les chemins `StartSpin` interceptés.
+
+Les compteurs du menu mesurent les corrections de symboles : un jackpot naturel ne les incrémente pas. Les RPC natifs peuvent échapper aux hooks. Le résultat affiché chez l’hôte ne prouve ni la synchronisation ni le paiement chez un invité ; comparez les symboles et les soldes sur chaque poste.
+
+## Journaux et groupes de hooks
+
+Sans fichier de désactivation, le démarrage doit signaler **13 hooks Slots**, **18 hooks de cartes** (5 Blackjack, 13 Ride the Bus) et **1 hook financier**, soit **32**. Les [hooks de cartes](CardHooks.txt) et le suivi financier servent aux diagnostics en lecture seule. Les RPC de cartes, `ResetCards`, les coroutines, les hooks partagés `CardController` et `PlayingCard`, ainsi que `GetNetBetMultiplier`, restent exclus.
+
+Jeu fermé, créez un fichier vide dans `Schedule I/UserData/ScheduleI-ModMenu/` pour désactiver un groupe au prochain lancement ; supprimez-le pour le réactiver :
+
+| Fichier | Groupe désactivé |
+| --- | --- |
+| `disable-blackjack-trace.txt` | Traces Blackjack |
+| `disable-rtb-trace.txt` | Traces Ride the Bus |
+| `disable-money-trace.txt` | Trace `ChangeCashBalance`, y compris hors casino |
+
+Les `casino-*.csv` sont écrits dans le même dossier. Ils contiennent notamment la frame et l’état RNG observé sur le thread principal. Les traces Blackjack sont vidées immédiatement, ce qui peut ajouter de la latence. Les événements de l’hôte et les identifiants de session ne suffisent pas à prouver un paiement chez un invité.
+
+Pour analyser un CSV hors ligne :
+
+```powershell
+python .\Tools\Analyze.py "chemin\vers\casino-YYYYMMDD-HHMMSS-fff.csv"
+```
+
+L’outil rapproche les entrées et sorties par appel et estime l’avancement du RNG. Des interactions simultanées rendent ce regroupement approximatif.
+
+## Validation en jeu
+
+1. Chargez une sauvegarde de test en Normal, contrôlez le nombre de hooks, puis essayez une manche de chaque jeu de cartes.
+2. Ouvrez et fermez le menu plusieurs fois avec F8 ; vérifiez les commandes du personnage, le curseur, la position persistante, les onglets et une faible résolution.
+3. Testez les modes Slots en revenant à Normal entre les séries de tirages.
+4. En coopération privée consentie, alternez hôte et invité sur une même machine. Comparez mise, symboles finaux et solde avant/après **sur chaque poste** ; rapprochez-les des événements `SpinMode` et `GetRandomSymbol` du CSV.
+5. En cas de crash, fermez le jeu, retirez la DLL de `Mods` et conservez localement les journaux et CSV pour l’analyse.

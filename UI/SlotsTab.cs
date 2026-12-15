@@ -19,46 +19,77 @@ internal static class SlotsTab
             _ => 0
         };
 
-        Label(x, y, width, bottom, "Mode des machines à sous");
-        int nextResult = Buttons(x, y + 24f, width, bottom, Results, result);
+        bool compact = bottom - y < 265f;
+        float secondSection = compact ? 56f : 68f;
+        float secondButtons = compact ? 76f : 92f;
+        float cardsY = compact ? 116f : 142f;
+        float cardHeight = compact ? 56f : 72f;
+        float lastY = compact ? 178f : 224f;
+
+        Label(x, y, width, bottom, "RÉSULTAT DU TIRAGE", MenuTheme.Section);
+        int nextResult = Buttons(x, y + (compact ? 20f : 24f), width, bottom, Results, result,
+            compact ? 30f : 34f);
         if (nextResult != result)
             SetMode(nextResult == 0 ? Mode.Normal : SelectMode(nextResult, everyone));
 
-        Label(x, y + 62f, width, bottom, "Joueurs concernés");
+        Label(x, y + secondSection, width, bottom, "JOUEURS CONCERNÉS", MenuTheme.Section);
         bool wasEnabled = GUI.enabled;
         int nextPlayers;
         try
         {
             GUI.enabled = wasEnabled && nextResult != 0;
-            nextPlayers = Buttons(x, y + 86f, width, bottom, Players, everyone ? 1 : 0);
+            nextPlayers = Buttons(x, y + secondButtons, width, bottom, Players, everyone ? 1 : 0,
+                compact ? 30f : 34f);
         }
         finally { GUI.enabled = wasEnabled; }
         if (nextResult != 0 && nextPlayers != (everyone ? 1 : 0))
             SetMode(SelectMode(nextResult, nextPlayers == 1));
 
-        Label(x, y + 126f, width, bottom, "Mode actif : " + ModeName(CurrentMode));
-        Label(x, y + 150f, width, bottom, $"Corrections gains : Moi {LocalAdjusted} / Tous {AllAdjusted}");
-        Label(x, y + 174f, width, bottom, $"Corrections jackpots : Moi {LocalJackpots} / Tous {AllJackpots}");
-        Label(x, y + 198f, width, bottom, Last);
-        Label(x, y + 230f, width, bottom, "Hôte/solo ; coopération privée avec accord des participants.");
+        if (y + cardsY + cardHeight <= bottom)
+        {
+            float cardWidth = (width - 8f) / 2f;
+            CounterCard(x, y + cardsY, cardWidth, cardHeight,
+                "GAINS CORRIGÉS", LocalAdjusted, AllAdjusted);
+            CounterCard(x + cardWidth + 8f, y + cardsY, cardWidth, cardHeight,
+                "JACKPOTS CORRIGÉS", LocalJackpots, AllJackpots);
+        }
+        Label(x, y + lastY, width, bottom, Last, MenuTheme.Body);
+        if (!compact)
+            Label(x, y + 252f, width, bottom,
+                "Hôte/solo ; coopération privée avec accord des participants.", MenuTheme.Muted);
     }
 
-    private static int Buttons(float x, float y, float width, float bottom, string[] labels, int selected)
+    private static void CounterCard(float x, float y, float width, float height,
+        string title, int local, int all)
     {
-        const float height = 30f;
+        GUI.Box(new Rect(x, y, width, height), "", MenuTheme.Card);
+        GUI.Label(new Rect(x + 12f, y + 7f, width - 24f, 20f), title, MenuTheme.Section);
+        float valueWidth = (width - 24f) / 2f;
+        GUI.Label(new Rect(x + 12f, y + 28f, valueWidth, 25f), "Moi " + local, MenuTheme.Counter);
+        GUI.Label(new Rect(x + 12f + valueWidth, y + 28f, valueWidth, 25f),
+            "Tous " + all, MenuTheme.Counter);
+    }
+
+    private static int Buttons(float x, float y, float width, float bottom,
+        string[] labels, int selected, float height)
+    {
         if (y + height > bottom) return selected;
-        float buttonWidth = width / labels.Length;
+        const float gap = 6f;
+        float buttonWidth = Math.Max(1f, (width - gap * (labels.Length - 1)) / labels.Length);
         for (int i = 0; i < labels.Length; i++)
         {
-            string label = i == selected ? "> " + labels[i] : labels[i];
-            if (GUI.Button(new Rect(x + i * buttonWidth, y, buttonWidth, height), label)) selected = i;
+            GUIStyle style = !GUI.enabled ? MenuTheme.DisabledButton
+                : i == selected ? MenuTheme.SelectedButton : MenuTheme.Button;
+            if (GUI.Button(new Rect(x + i * (buttonWidth + gap), y, buttonWidth, height),
+                    labels[i], style)) selected = i;
         }
         return selected;
     }
 
-    private static void Label(float x, float y, float width, float bottom, string message)
+    private static void Label(float x, float y, float width, float bottom,
+        string message, GUIStyle style)
     {
-        if (y + 22f <= bottom) GUI.Label(new Rect(x, y, width, 22f), message);
+        if (y + 22f <= bottom) GUI.Label(new Rect(x, y, width, 22f), message, style);
     }
 
     private static Mode SelectMode(int result, bool everyone) => result == 2

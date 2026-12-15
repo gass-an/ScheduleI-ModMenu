@@ -7,8 +7,9 @@ namespace ScheduleI.ModMenu.UI;
 
 internal static class ModMenuPanel
 {
-    private const float PreferredWidth = 540f, PreferredHeight = 390f, Margin = 8f;
-    private const float HeaderHeight = 24f, TabHeight = 28f;
+    private const float PreferredWidth = 560f, PreferredHeight = 460f, Margin = 8f;
+    private const float HeaderHeight = 44f, TabHeight = 32f, FooterHeight = 36f;
+    private const float Padding = 16f, Gap = 6f;
     private static readonly string[] Tabs = { "Casino", "Joueur", "Monde", "Debug", "Paramètres" };
     private static readonly string[] CasinoTabs = { "Slots", "Blackjack", "Ride the Bus" };
 
@@ -16,7 +17,6 @@ internal static class ModMenuPanel
     private static string? positionPath;
     private static int selectedTab, selectedCasinoTab;
     private static bool visible, guiFailed, inputFailed, dragging;
-    private static bool firstOpenLogged, firstDrawLogged, firstRepaintLogged;
     private static Vector2 dragOffset;
 
     public static void Initialize(string dataDirectory)
@@ -62,26 +62,22 @@ internal static class ModMenuPanel
         if (!visible || guiFailed) return;
         try
         {
-            FitToScreen();
-            if (!firstDrawLogged) CasinoModes.Say("Menu première ouverture : début OnGUI");
-            Event? guiEvent = Event.current;
-            bool firstRepaint = !firstRepaintLogged && guiEvent != null && guiEvent.type == EventType.Repaint;
-            if (firstRepaint) CasinoModes.Say("Menu première ouverture : début Repaint");
-            HandleDrag();
-            GUI.Box(window, "ScheduleI-ModMenu v" + ModVersion.Value);
-            if (!firstDrawLogged) CasinoModes.Say("Menu première ouverture : fenêtre dessinée");
-            DrawTabs(Tabs, ref selectedTab, window.y + HeaderHeight + 4f);
-            if (!firstDrawLogged) CasinoModes.Say("Menu première ouverture : onglets dessinés");
-            DrawContent();
-            if (!firstDrawLogged)
+            MenuTheme.Ensure();
+            Color previousColor = GUI.color;
+            Color previousBackgroundColor = GUI.backgroundColor;
+            bool previousEnabled = GUI.enabled;
+            try
             {
-                firstDrawLogged = true;
-                CasinoModes.Say("Menu première ouverture : contenu dessiné");
+                GUI.color = Color.white;
+                GUI.backgroundColor = Color.white;
+                GUI.enabled = true;
+                DrawMenu();
             }
-            if (firstRepaint)
+            finally
             {
-                firstRepaintLogged = true;
-                CasinoModes.Say("Menu première ouverture : fin Repaint");
+                GUI.enabled = previousEnabled;
+                GUI.backgroundColor = previousBackgroundColor;
+                GUI.color = previousColor;
             }
         }
         catch (Exception ex)
@@ -92,19 +88,41 @@ internal static class ModMenuPanel
         }
     }
 
-    public static void Shutdown() => Close();
+    private static void DrawMenu()
+    {
+        FitToScreen();
+        HandleDrag();
+        GUI.Box(window, "", MenuTheme.Panel);
+        GUI.Box(new Rect(window.x, window.y, window.width, HeaderHeight), "", MenuTheme.Header);
+        GUI.Label(new Rect(window.x + Padding, window.y + 7f, Math.Max(1f, window.width - 126f), 30f),
+            "ScheduleI-ModMenu", MenuTheme.Title);
+        GUI.Label(new Rect(window.x + window.width - 88f, window.y + 12f, 42f, 22f),
+            "v" + ModVersion.Value, MenuTheme.Version);
+        if (GUI.Button(CloseRect(), "X", MenuTheme.CloseButton))
+        {
+            Close();
+            return;
+        }
+        DrawTabs(Tabs, ref selectedTab, window.y + HeaderHeight + 12f);
+        DrawContent();
+        DrawFooter();
+    }
+
+    public static void Shutdown()
+    {
+        try { Close(); }
+        finally
+        {
+            try { MenuTheme.Dispose(); }
+            catch (Exception ex) { CasinoModes.Say("Thème du menu non libéré : " + ex.Message); }
+        }
+    }
 
     private static void Open()
     {
         if (guiFailed) return;
-        if (!firstOpenLogged) CasinoModes.Say("Menu première ouverture : F8 reçu");
         if (!LocalInputGuard.TryAcquire()) return;
         visible = true;
-        if (!firstOpenLogged)
-        {
-            firstOpenLogged = true;
-            CasinoModes.Say("Menu première ouverture : commandes suspendues et curseur libéré");
-        }
     }
 
     private static void Close()
@@ -126,6 +144,9 @@ internal static class ModMenuPanel
         window.y = Mathf.Clamp(window.y, 0, Math.Max(0, Screen.height - window.height));
     }
 
+    private static Rect CloseRect() =>
+        new(window.x + window.width - 40f, window.y + 7f, 30f, 30f);
+
     // OnGUI utilise des coordonnées dont l'origine est en haut à gauche.
     private static void HandleDrag()
     {
@@ -134,7 +155,8 @@ internal static class ModMenuPanel
         if (current.type == EventType.MouseDown && current.button == 0)
         {
             Vector2 mouse = current.mousePosition;
-            if (new Rect(window.x, window.y, window.width, HeaderHeight).Contains(mouse))
+            if (new Rect(window.x, window.y, window.width, HeaderHeight).Contains(mouse)
+                && !CloseRect().Contains(mouse))
             {
                 dragging = true;
                 dragOffset = new Vector2(mouse.x - window.x, mouse.y - window.y);
@@ -163,29 +185,31 @@ internal static class ModMenuPanel
 
     private static void DrawTabs(string[] tabs, ref int selected, float y)
     {
-        float x = window.x + 12f;
-        float width = Math.Max(1f, window.width - 24f);
-        float buttonWidth = width / tabs.Length;
-        if (y + TabHeight > window.y + window.height) return;
+        float x = window.x + Padding;
+        float width = Math.Max(1f, window.width - 2f * Padding);
+        float buttonWidth = Math.Max(1f, (width - Gap * (tabs.Length - 1)) / tabs.Length);
+        if (y + TabHeight > window.y + window.height - FooterHeight) return;
         for (int i = 0; i < tabs.Length; i++)
         {
-            string label = i == selected ? "> " + tabs[i] : tabs[i];
-            if (GUI.Button(new Rect(x + i * buttonWidth, y, buttonWidth, TabHeight), label)) selected = i;
+            GUIStyle style = i == selected ? MenuTheme.SelectedButton : MenuTheme.Button;
+            if (GUI.Button(new Rect(x + i * (buttonWidth + Gap), y, buttonWidth, TabHeight),
+                    tabs[i], style)) selected = i;
         }
     }
 
     private static void DrawContent()
     {
-        float x = window.x + 12f;
-        float y = window.y + HeaderHeight + TabHeight + 8f;
-        float width = Math.Max(1f, window.width - 24f);
-        float bottom = window.y + window.height - 8f;
+        float x = window.x + Padding;
+        float y = window.y + HeaderHeight + TabHeight + 20f;
+        float width = Math.Max(1f, window.width - 2f * Padding);
+        float bottom = window.y + window.height - FooterHeight - 10f;
         if (selectedTab == 0)
         {
             DrawTabs(CasinoTabs, ref selectedCasinoTab, y);
-            y += TabHeight + 8f;
+            y += TabHeight + 12f;
             if (selectedCasinoTab == 0) SlotsTab.Draw(x, y, width, bottom);
-            else DrawLabel(x, y, width, bottom, "Fonctionnalité à venir ; diagnostics existants conservés.");
+            else DrawPlaceholder(x, y, width, bottom,
+                "Fonctionnalité à venir ; diagnostics existants conservés.");
         }
         else
         {
@@ -196,12 +220,25 @@ internal static class ModMenuPanel
                 3 => "Diagnostics existants : consulter les journaux et CSV.",
                 _ => "F8 : afficher ou masquer le menu."
             };
-            DrawLabel(x, y, width, bottom, message);
+            DrawPlaceholder(x, y, width, bottom, message);
         }
     }
 
-    private static void DrawLabel(float x, float y, float width, float bottom, string message)
+    private static void DrawPlaceholder(float x, float y, float width, float bottom, string message)
     {
-        if (y + 22f <= bottom) GUI.Label(new Rect(x, y, width, 22f), message);
+        if (y + 64f > bottom) return;
+        GUI.Box(new Rect(x, y, width, 64f), "", MenuTheme.Card);
+        GUI.Label(new Rect(x + 14f, y + 20f, width - 28f, 24f), message, MenuTheme.Body);
+    }
+
+    private static void DrawFooter()
+    {
+        float y = window.y + window.height - FooterHeight;
+        if (y < window.y + HeaderHeight + TabHeight + 12f) return;
+        GUI.Box(new Rect(window.x, y, window.width, FooterHeight), "", MenuTheme.Footer);
+        GUI.Label(new Rect(window.x + Padding, y + 7f, Math.Max(1f, window.width - 125f), 22f),
+            "MODE  " + CasinoModes.ModeName(CasinoModes.CurrentMode), MenuTheme.Status);
+        GUI.Label(new Rect(window.x + window.width - 98f, y + 7f, 82f, 22f),
+            "F8 : fermer", MenuTheme.Version);
     }
 }

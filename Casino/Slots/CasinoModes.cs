@@ -51,7 +51,7 @@ internal static class CasinoModes
         log = logger;
         mainThread = Environment.CurrentManagedThreadId;
         mode = Mode.Normal;
-        Say($"Casino modes: Normal par defaut. Moi disponible={MeReady}; Tous disponible={EveryoneReady}. F6/F7/F9 gains, F10/F11 jackpots, F8 menu.");
+        Say($"Casino modes: Normal par defaut. Moi disponible={MeReady}; Tous disponible={EveryoneReady}. Modes accessibles dans le menu (F8).");
     }
     internal static void Say(string text) { try { log?.Invoke(text); } catch { } }
     private static bool IsServer(SlotMachine machine) => ServerProperty?.GetValue(machine) is true;

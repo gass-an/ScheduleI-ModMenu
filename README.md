@@ -32,20 +32,17 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build.ps1 -Insta
 
 Pour une installation manuelle, copier `bin/Release/net6.0/ScheduleI.ModMenu.dll` dans `Schedule I/Mods/`. Retirer cette DLL pour désinstaller. Au lancement, vérifier que la version du mod affichée dans MelonLoader et dans le panneau correspond à `Version` dans [le projet](ScheduleI.ModMenu.csproj).
 
-## Commandes des machines à sous
+## Mod Menu et machines à sous
 
-| Touche | Mode | Effet |
-| --- | --- | --- |
-| F6 | Normal | Conserve les tirages du jeu |
-| F7 | Moi | Corrige les pertes de l’hôte local |
-| F8 | Panneau | Affiche ou masque les commandes et compteurs |
-| F9 | Tous | Corrige les pertes des tirages serveur interceptés, invités compris |
-| F10 | Jackpot Moi | Vise trois Seven pour l’hôte local |
-| F11 | Jackpot Tous | Vise trois Seven pour tous les tirages serveur interceptés |
+F8 est l’unique raccourci du mod : il ouvre ou ferme le menu. La fenêtre se déplace par son titre et sa position est enregistrée dans `Schedule I/UserData/ScheduleI-ModMenu/menu-position.txt`. Le menu libère le curseur pendant son affichage, puis restaure son état précédent à la fermeture.
+
+Les onglets sont Casino, Joueur, Monde, Debug et Paramètres. Dans Casino, Slots contient les commandes existantes ; Blackjack et Ride the Bus affichent seulement un état informatif. Les onglets Joueur et Monde ne proposent pas encore de fonctionnalités.
+
+Dans Casino > Slots, choisir le résultat **Normal**, **Gains** ou **Jackpot**, puis les joueurs concernés (**Moi** ou **Tous**) lorsque le résultat n’est pas Normal. Normal conserve les tirages du jeu. Gains corrige les pertes des tirages admissibles ; Jackpot vise trois Seven. Moi cible l’interaction locale synchrone de l’hôte ; Tous cible les tirages serveur interceptés, invités compris.
 
 Les modes Moi exigent une interaction synchrone de l’hôte sur la même machine pendant la même frame. Les requêtes différées ou distantes sont exclues. Les modes Tous nécessitent aussi l’autorité serveur.
 
-Le jeu conserve ses trois appels RNG et calcule le paiement. F7 et F9 préservent les gains prédits et remplacent les pertes par Cherry/Lemon/Grape (gain brut attendu ×2). Une divergence de prédiction ramène ces modes à Normal pour les tirages suivants. F10 et F11 remplacent aussi les gains inférieurs au jackpot (gain brut attendu ×100). Une divergence seule ne les désactive pas. Une vérification supplémentaire examine les symboles dans les chemins StartSpin interceptés.
+Le jeu conserve ses trois appels RNG et calcule le paiement. Les modes Gains préservent les gains prédits et remplacent les pertes par Cherry/Lemon/Grape (gain brut attendu ×2). Une divergence de prédiction ramène ces modes à Normal pour les tirages suivants. Les modes Jackpot remplacent aussi les gains inférieurs au jackpot (gain brut attendu ×100). Une divergence seule ne les désactive pas. Une vérification supplémentaire examine les symboles dans les chemins StartSpin interceptés.
 
 Le mod ne déclenche aucun tirage automatique et n’écrit directement ni dans le solde ni dans Random.state. Les compteurs indiquent des corrections de symboles. Un jackpot naturel ne les incrémente pas. Les RPC natifs peuvent échapper aux hooks et une désynchronisation reste possible. Vérifier le paiement sur chaque poste.
 
@@ -74,9 +71,10 @@ L’analyse hors ligne rapproche les entrées et sorties par appel et estime l�
 Exécuter `dotnet run --project Tests -c Release` pour vérifier les calculs et le format CSV sans Unity ni DLL du jeu.
 
 1. Charger une sauvegarde de test en Normal, contrôler les hooks et essayer une manche de chaque jeu de cartes.
-2. Tester 3 tirages en F6, 10 en F7, 10 en F9 puis 3 en F10 et 3 en F11. Revenir à F6.
-3. En coopération, alterner hôte et invité sur la même machine. Comparer la mise, les symboles finaux et le solde avant et après sur chaque poste. Contrôler les événements SpinMode et GetRandomSymbol du CSV.
-4. En cas de crash, fermer le jeu, retirer la DLL et conserver les diagnostics localement.
+2. Ouvrir le menu avec F8, vérifier le curseur, déplacer la fenêtre, la fermer et la rouvrir, puis relancer le jeu pour vérifier la position enregistrée. Tester les onglets et l’affichage à faible résolution.
+3. Tester 3 tirages en Normal, 10 en Gains/Moi, 10 en Gains/Tous puis 3 en Jackpot/Moi et 3 en Jackpot/Tous. Revenir à Normal.
+4. En coopération, alterner hôte et invité sur la même machine. Comparer la mise, les symboles finaux et le solde avant et après sur chaque poste. Contrôler les événements SpinMode et GetRandomSymbol du CSV.
+5. En cas de crash, fermer le jeu, retirer la DLL et conserver les diagnostics localement.
 
 ## Organisation
 
@@ -84,7 +82,7 @@ Exécuter `dotnet run --project Tests -c Release` pour vérifier les calculs et 
 - `Casino/` regroupe Slots, Blackjack, RideTheBus et l’installation commune des hooks de cartes.
 - `Diagnostics/` gère le CSV, les captures RNG et le suivi financier.
 - `Configuration/` centralise les touches, les chemins et les seuils de journalisation.
-- `UI/` gère les entrées et le panneau Unity.
+- `UI/` gère la fenêtre et les onglets Unity IMGUI ; `Configuration/` conserve la position du menu.
 - `Tools/` et `Tests/` contiennent l’analyse Python et les tests .NET autonomes.
 
 Voir [l’historique des versions](CHANGELOG.md). Garder les DLL, journaux, CSV et dumps mémoire hors du dépôt.

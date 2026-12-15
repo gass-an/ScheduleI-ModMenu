@@ -9,5 +9,6 @@
   <ItemGroup>
     <Compile Include="../Casino/Slots/SlotRules.cs" />
     <Compile Include="../Diagnostics/CsvFormat.cs" />
+    <Compile Include="../Configuration/WindowPosition.cs" />
   </ItemGroup>
 </Project>

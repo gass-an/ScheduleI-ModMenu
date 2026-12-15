@@ -1,5 +1,11 @@
 # Historique des versions
 
+## À venir — préparation de la 0.4.2
+
+- Thème sombre et accents verts pour le menu IMGUI.
+- Barre de titre avec version et fermeture, onglets colorés, sections Slots et compteurs plus lisibles.
+- Barre d'état indiquant le mode actif et F8 ; retrait des traces temporaires du premier rendu.
+
 ## 0.4.1 — Automatisation de la publication
 
 - Ajout de l'intégration continue avec GitHub Actions.

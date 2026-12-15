@@ -4,6 +4,7 @@ using MelonLoader;
 using ScheduleI.ModMenu.Casino.Slots;
 using ScheduleI.ModMenu.Configuration;
 using ScheduleI.ModMenu.Diagnostics;
+using ScheduleI.ModMenu.Player;
 
 [assembly: MelonInfo(typeof(ScheduleI.ModMenu.Core.DebuggerMod), "ScheduleI-ModMenu", ModVersion.Value, "Local diagnostics", "")]
 [assembly: MelonGame("TVGS", "Schedule I")]
@@ -19,6 +20,8 @@ public sealed class DebuggerMod : MelonMod
             string game = Path.GetDirectoryName(Environment.ProcessPath!) ?? Environment.CurrentDirectory;
             string dir = Path.Combine(game, "UserData", ModSettings.DataFolder);
             TraceLog.Open(dir);
+            LocalInputGuard.Initialize(message => LoggerInstance.Warning(message));
+            ModMenuPanel.Initialize(dir);
             LoggerInstance.Msg("CSV: " + TraceLog.FilePath);
         }
         catch (Exception e)
@@ -40,11 +43,12 @@ public sealed class DebuggerMod : MelonMod
     {
         TraceLog.FlushIfDue();
         CasinoModes.Update();
-        CasinoPanel.Update();
+        ModMenuPanel.Update();
     }
-    public override void OnGUI() => CasinoPanel.Draw();
+    public override void OnGUI() => ModMenuPanel.Draw();
     public override void OnDeinitializeMelon()
     {
+        ModMenuPanel.Shutdown();
         CasinoModes.Reset();
         TraceLog.Close();
     }

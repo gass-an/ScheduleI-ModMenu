@@ -1,5 +1,6 @@
 using Il2CppScheduleOne;
 using Il2CppScheduleOne.PlayerScripts;
+using Il2CppScheduleOne.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using LocalPlayer = Il2CppScheduleOne.PlayerScripts.Player;
@@ -14,6 +15,7 @@ internal static class LocalInputGuard
     private static LocalPlayer? owner;
     private static PlayerCamera? camera;
     private static PlayerInput? input;
+    private static readonly List<(InputActionReference Reference, InputAction Action)> suspended = new();
     private static string? actionMapName;
     private static bool registered, inputDeactivated, mouseFreed, lookChanged;
     private static bool previousCanLook, mouseWasLocked;
@@ -45,6 +47,7 @@ internal static class LocalInputGuard
                 inputDeactivated = true;
                 currentInput.DeactivateInput();
             }
+            Attempt(SuspendEscape, "protection de la touche Échap");
             lookChanged = true;
             currentCamera.SetCanLook(false);
             mouseFreed = true;
@@ -56,6 +59,32 @@ internal static class LocalInputGuard
             Release();
             Report("Contrôles du menu indisponibles : " + ex.Message);
             return false;
+        }
+    }
+
+    private static void SuspendEscape()
+    {
+        // DeactivateInput ne désactive que la carte courante. Les trois gestionnaires
+        // consultent aussi des références d'action qui peuvent rester actives.
+        var escape = Keyboard.current?.escapeKey;
+        if (escape == null) return;
+        if (PauseMenu.InstanceExists) Suspend(PauseMenu.Instance.TogglePauseAction);
+        Suspend(GameInput.Instance.PrimaryExitAction);
+        Suspend(GameInput.Instance.SecondaryExitAction);
+        if (UIScreenManager.InstanceExists && UIScreenManager.Instance.HasActiveScreen)
+        {
+            Suspend(UIScreenManager.Instance.escapeInputAction);
+            Suspend(UIScreenManager.Instance.backInputAction);
+        }
+
+        void Suspend(InputActionReference? reference)
+        {
+            if (reference == null) return;
+            var action = reference.action;
+            if (action == null || !action.enabled
+                || InputActionRebindingExtensions.GetBindingIndexForControl(action, escape) < 0) return;
+            suspended.Add((reference, action));
+            action.Disable();
         }
     }
 
@@ -110,6 +139,13 @@ internal static class LocalInputGuard
                     oldInput.ActivateInput();
             }, "restauration des commandes");
         }
+        foreach (var (reference, action) in suspended)
+            Attempt(() =>
+            {
+                if (reference != null && reference.action?.Pointer == action.Pointer && !action.enabled)
+                    action.Enable();
+            }, "restauration de la touche Échap");
+        suspended.Clear();
     }
 
     private static void Attempt(Action action, string step)

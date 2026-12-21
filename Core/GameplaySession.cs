@@ -24,7 +24,11 @@ internal static class GameplaySession
 
     public static void Initialize(Action<string> warning) => warn = warning;
 
-    public static void Update(bool showControls, bool menuOpen, bool menuFailed)
+    public static void Run(GameplayAction action) =>
+        GameplayActions.Run(action, Access, PlayerControls.Available ? PlayerControls.Settings : null,
+            WorldClock.CanEdit ? WorldClock.Rate : null);
+
+    public static void Update(bool showControls, bool menuOpen, bool menuFailed, GameplayAction? shortcut)
     {
         // Le nettoyage doit pouvoir aboutir même si le menu est fermé ou suspendu.
         if (attemptsLeft > 0)
@@ -32,7 +36,8 @@ internal static class GameplaySession
             Restore();
             return;
         }
-        if (failed || (owner is null && !showControls)) return;
+        bool requested = showControls || shortcut.HasValue;
+        if (failed || (owner is null && !requested)) return;
         try
         {
             var player = LocalPlayer.Local;
@@ -47,12 +52,17 @@ internal static class GameplaySession
 
             owner = player;
             // Sans réglage actif, il suffit de surveiller la déconnexion.
-            if (!showControls && !PlayerControls.Active && !WorldClock.Active) return;
+            if (!requested && !PlayerControls.Active && !WorldClock.Active) return;
 
             UpdateAccess(player);
             if (!Access.CanEdit) PlayerControls.Reset();
-            else if (showControls || PlayerControls.Active) PlayerControls.Update(player, menuOpen);
-            if (showControls || WorldClock.Active) WorldClock.Update(Access.CanEdit && !player.IsSleeping);
+            else if (requested || PlayerControls.Active) PlayerControls.Update(player, menuOpen);
+            if (requested || WorldClock.Active) WorldClock.Update(Access.CanEdit && !player.IsSleeping);
+
+            // Comme les clics IMGUI, le raccourci ne modifie que les réglages.
+            // Leur application repasse par la vérification des participants à la frame suivante.
+            if (!menuOpen && shortcut is GameplayAction action && PlayerControls.CanAcceptInput())
+                Run(action);
         }
         catch (Exception ex)
         {

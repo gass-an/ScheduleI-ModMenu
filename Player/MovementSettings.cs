@@ -4,11 +4,12 @@ internal enum MovementMode { Walk, Fly, Noclip }
 
 internal sealed class MovementSettings
 {
-    public const float MinWalk = 0.25f, MaxWalk = 5f;
-    public const float MinFlight = 1f, MaxFlight = 30f, DefaultFlight = 8f;
+    public const float MinWalk = 0.25f, MaxWalk = 5f, WalkStep = 0.25f;
+    public const float MinFlight = 1f, MaxFlight = 30f, DefaultFlight = 8f, FlightStepSize = 1f;
     public MovementMode Mode { get; set; }
     public float WalkMultiplier { get; private set; } = 1f;
     public float FlightSpeed { get; private set; } = DefaultFlight;
+    public JumpHeight Jump { get; } = new();
 
     public void SetWalk(float value) =>
         WalkMultiplier = float.IsFinite(value) ? Math.Clamp(value, MinWalk, MaxWalk) : 1f;
@@ -21,6 +22,7 @@ internal sealed class MovementSettings
         Mode = MovementMode.Walk;
         WalkMultiplier = 1f;
         FlightSpeed = DefaultFlight;
+        Jump.Set(1f);
     }
 
     // Préserve l'amplitude du stick et limite la vitesse sur les diagonales, montée comprise.

@@ -9,6 +9,7 @@ internal static class ModSettings
     public const string DisableRideTheBus = "disable-rtb-trace.txt";
     public const string DisableMoney = "disable-money-trace.txt";
     public const string WindowPositionFile = "menu-position.txt";
+    public const string ShortcutsFile = "shortcuts.txt";
     public const int MaxPendingRows = 20000;
     public const int FlushesPerSecond = 2;
 

@@ -1,6 +1,8 @@
 using Il2CppScheduleOne;
+using Il2CppScheduleOne.DevUtilities;
 using Il2CppScheduleOne.PlayerScripts;
 using Il2CppScheduleOne.Tools;
+using Il2CppScheduleOne.UI;
 using UnityEngine;
 using LocalPlayer = Il2CppScheduleOne.PlayerScripts.Player;
 
@@ -21,7 +23,8 @@ internal static class PlayerControls
     public static MovementSettings Settings { get; } = new();
     public static bool ExitBlocked { get; private set; }
     public static bool Available => movement is not null;
-    public static bool Active => speedStack != null || Settings.WalkMultiplier != 1f
+    public static bool Active => speedStack != null || Settings.WalkMultiplier != 1f || Settings.Jump.Active
+        || Settings.FlightSpeed != MovementSettings.DefaultFlight
         || mode != MovementMode.Walk || Settings.Mode != MovementMode.Walk;
 
     public static void Update(LocalPlayer player, bool menuOpen)
@@ -51,6 +54,7 @@ internal static class PlayerControls
         movement = current;
         controller = body;
         ApplySpeed(stack);
+        ApplyJump();
         if (mode != Settings.Mode)
         {
             StopFlight(forced: false);
@@ -74,7 +78,7 @@ internal static class PlayerControls
                 }
             }
         }
-        if (mode != MovementMode.Walk && !menuOpen && current.CanMove && CanFly())
+        if (mode != MovementMode.Walk && !menuOpen && current.CanMove && CanAcceptInput())
             Move(body);
     }
 
@@ -105,9 +109,19 @@ internal static class PlayerControls
         appliedSpeed = 1f;
     }
 
-    private static bool CanFly()
+    private static void ApplyJump()
+    {
+        // Le champ est statique et survit à la destruction du joueur local.
+        if (Settings.Jump.Active)
+            Settings.Jump.Apply(PlayerMovement.JumpMultiplier, static value => PlayerMovement.JumpMultiplier = value);
+    }
+
+    public static bool CanAcceptInput()
     {
         if (!Application.isFocused || !GameInput.InstanceExists || GameInput.IsTyping
+            || RebindActionUI.IsRebindingInProgress
+            || (PauseMenu.InstanceExists && PauseMenu.Instance.IsPaused)
+            || (UIScreenManager.InstanceExists && UIScreenManager.Instance.HasActiveScreen)
             || !PlayerCamera.InstanceExists || LocalPlayer.LocalPlayerState == null
             || !LocalPlayer.LocalPlayerState.IsAcceptingInput) return false;
         var camera = PlayerCamera.Instance;
@@ -238,12 +252,17 @@ internal static class PlayerControls
     {
         Settings.Reset();
         try { StopFlight(forced: true); }
-        finally { RemoveSpeed(); }
+        finally
+        {
+            try { RemoveSpeed(); }
+            finally { ApplyJump(); }
+        }
         Forget();
     }
 
     public static void Forget()
     {
+        Settings.Jump.Forget();
         flightOwner = null;
         movement = null;
         controller = null;

@@ -10,8 +10,11 @@
     <Compile Include="../Casino/Slots/SlotRules.cs" />
     <Compile Include="../Diagnostics/CsvFormat.cs" />
     <Compile Include="../Configuration/WindowPosition.cs" />
+    <Compile Include="../Configuration/ShortcutBindings.cs" />
     <Compile Include="../Core/SessionAccess.cs" />
+    <Compile Include="../Core/GameplayActions.cs" />
     <Compile Include="../Player/MovementSettings.cs" />
+    <Compile Include="../Player/JumpHeight.cs" />
     <Compile Include="../Player/ExitCapsule.cs" />
     <Compile Include="../World/ClockRate.cs" />
     <Compile Include="../World/ClockRules.cs" />

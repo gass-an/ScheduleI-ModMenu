@@ -47,22 +47,26 @@ internal static class GameplayTabs
         var settings = PlayerControls.Settings;
         Label(x, y, width, "DÉPLACEMENT", MenuTheme.Section);
         float third = (width - 2 * Gap) / 3;
-        if (Button(x, y + 30, third, "Marche", settings.Mode == MovementMode.Walk))
+        if (Button(x, y + 28, third, "Marche", settings.Mode == MovementMode.Walk))
             settings.Mode = MovementMode.Walk;
-        if (Button(x + third + Gap, y + 30, third, "Vol", settings.Mode == MovementMode.Fly))
+        if (Button(x + third + Gap, y + 28, third, "Vol", settings.Mode == MovementMode.Fly))
             settings.Mode = MovementMode.Fly;
-        if (Button(x + 2 * (third + Gap), y + 30, third, "Noclip", settings.Mode == MovementMode.Noclip))
+        if (Button(x + 2 * (third + Gap), y + 28, third, "Noclip", settings.Mode == MovementMode.Noclip))
             settings.Mode = MovementMode.Noclip;
-        Label(x, y + 66, width, PlayerControls.ExitBlocked
+        Label(x, y + 60, width, PlayerControls.ExitBlocked
             ? "Sortie bloquée. Déplacez-vous vers un espace libre et réessayez."
             : "En vol ou noclip, sauter pour monter et s’accroupir pour descendre.", MenuTheme.Muted);
 
-        SpeedRow(x, y + 104, width, "VITESSE AU SOL", settings.WalkMultiplier,
-            0.25f, 1f, settings.SetWalk);
-        SpeedRow(x, y + 162, width, "VOL ET NOCLIP", settings.FlightSpeed,
-            1f, MovementSettings.DefaultFlight, settings.SetFlight, flight: true);
+        ValueRow(x, y + 92, width, "VITESSE AU SOL", settings.WalkMultiplier,
+            GameplayAction.WalkDown, GameplayAction.WalkUp, () => settings.SetWalk(1f));
+        ValueRow(x, y + 143, width, "VOL ET NOCLIP", settings.FlightSpeed,
+            GameplayAction.FlightDown, GameplayAction.FlightUp,
+            () => settings.SetFlight(MovementSettings.DefaultFlight), flight: true);
+        ValueRow(x, y + 194, width, "HAUTEUR DU SAUT", settings.Jump.Multiplier,
+            GameplayAction.JumpDown, GameplayAction.JumpUp, () => settings.Jump.Set(1f));
 
-        if (Button(x, y + 226, width, "Rétablir le déplacement d’origine")) settings.Reset();
+        if (Button(x, y + 246, width, "Rétablir le déplacement d’origine"))
+            GameplaySession.Run(GameplayAction.ResetPlayer);
     }
 
     private static void DrawWorld(float x, float y, float width)
@@ -93,11 +97,12 @@ internal static class GameplayTabs
         else GUI.Box(new Rect(undoX, y + 94, third, 32), "Heure précédente", MenuTheme.DisabledButton);
 
         var rate = WorldClock.Rate;
-        SpeedRow(x, y + 140, width, rate.Frozen ? "À LA REPRISE" : "ÉCOULEMENT",
-            rate.Speed, 0.25f, 1f, rate.SetSpeed);
+        ValueRow(x, y + 140, width, rate.Frozen ? "À LA REPRISE" : "ÉCOULEMENT",
+            rate.Speed, GameplayAction.TimeDown, GameplayAction.TimeUp, () => rate.SetSpeed(1f));
         if (Button(x, y + 198, half, rate.Frozen ? "Reprendre" : "Figer l’heure", rate.Frozen))
-            rate.ToggleFreeze();
-        if (Button(x + half + Gap, y + 198, half, "Rétablir le rythme initial")) rate.Reset();
+            GameplaySession.Run(GameplayAction.ToggleFreeze);
+        if (Button(x + half + Gap, y + 198, half, "Rétablir le rythme initial"))
+            GameplaySession.Run(GameplayAction.ResetTime);
         string hint = ClockRules.IsEndOfNight(WorldClock.Target) || ClockRules.IsEndOfNight(WorldClock.Current)
             ? "En fin de nuit, le jeu peut suspendre l’horloge jusqu’au sommeil."
             : "Le réglage de l’heure conserve le jour en cours.";
@@ -111,16 +116,17 @@ internal static class GameplayTabs
         Label(x + width - 76, y + 6, 72, ClockRules.Format(value), MenuTheme.Counter);
     }
 
-    private static void SpeedRow(float x, float y, float width, string title, float value,
-        float step, float normal, Action<float> change, bool flight = false)
+    private static void ValueRow(float x, float y, float width, string title, float value,
+        GameplayAction decrease, GameplayAction increase, Action reset, bool flight = false)
     {
         GUI.Box(new Rect(x, y, width, 48), "", MenuTheme.Card);
         Label(x + 12, y + 8, width - 300, title, MenuTheme.Section);
         string display = flight ? $"{value:0} m/s" : $"×{value:0.##}";
         Label(x + width - 278, y + 8, 84, display, MenuTheme.Counter);
-        if (Button(x + width - 190, y + 8, 44, "-")) change(value - step);
-        if (Button(x + width - 140, y + 8, 44, "+")) change(value + step);
-        if (Button(x + width - 90, y + 8, 82, flight ? $"{normal:0} m/s" : "×1")) change(normal);
+        if (Button(x + width - 190, y + 8, 44, "-")) GameplaySession.Run(decrease);
+        if (Button(x + width - 140, y + 8, 44, "+")) GameplaySession.Run(increase);
+        if (Button(x + width - 90, y + 8, 82, flight ? $"{MovementSettings.DefaultFlight:0} m/s" : "×1"))
+            reset();
     }
 
     private static bool Button(float x, float y, float width, string title, bool selected = false) =>

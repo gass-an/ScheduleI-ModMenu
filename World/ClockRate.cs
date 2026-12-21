@@ -2,7 +2,7 @@ namespace ScheduleI.ModMenu.World;
 
 internal sealed class ClockRate
 {
-    public const float Min = 0.25f, Max = 4f;
+    public const float Min = 0.25f, Max = 4f, Step = 0.25f;
     private float original = 1f, applied = 1f;
 
     public float Speed { get; private set; } = 1f;

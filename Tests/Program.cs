@@ -44,6 +44,61 @@ try
 }
 finally { if (File.Exists(positionFile)) File.Delete(positionFile); }
 
+string shortcutFile = Path.Combine(Path.GetTempPath(), $"mod-menu-shortcuts-{Guid.NewGuid():N}.txt");
+var bindings = new ShortcutBindings(new[] { "A", "B", "MouseBack", "MouseForward", "F8", "Escape" });
+var captures = new List<(string Button, GameplayAction? Conflict)>();
+GameplayAction? Press(string id, int frame = 0, bool open = false, bool focused = true) =>
+    bindings.Poll(open, focused, frame, key => key == id, (button, conflict) => captures.Add((button, conflict)));
+try
+{
+    bindings.Load(shortcutFile);
+    Check(bindings.Empty && Press("A") == null, "No default shortcuts");
+    Check(!bindings.TryBind(GameplayAction.ToggleFly, "F8", out _)
+        && !bindings.TryBind(GameplayAction.ToggleFly, "Escape", out _), "Menu keys reserved");
+    Check(bindings.TryBind(GameplayAction.ToggleFly, "A", out _)
+        && bindings.TryBind(GameplayAction.ToggleNoclip, "MouseBack", out _)
+        && bindings.TryBind(GameplayAction.ResetTime, "MouseForward", out _), "Keyboard and side buttons");
+    Check(!bindings.TryBind(GameplayAction.ToggleFly, "MouseBack", out var duplicate)
+        && duplicate == GameplayAction.ToggleNoclip && bindings[GameplayAction.ToggleFly] == "A",
+        "Duplicate keeps both previous shortcuts");
+    bindings.Save(shortcutFile);
+    bindings.Remove(GameplayAction.ToggleFly);
+    bindings.Load(shortcutFile);
+    Check(Press("A") == GameplayAction.ToggleFly && Press("MouseBack") == GameplayAction.ToggleNoclip
+        && Press("MouseForward") == GameplayAction.ResetTime, "Shortcut round trip");
+    Check(Press("A", open: true) == null && Press("A", focused: false) == null, "Menu and focus gates");
+    bindings.BeginCapture(GameplayAction.WalkUp, 1);
+    Check(Press("MouseBack", 1, open: true) == null && captures.Count == 0 && bindings.BlockMenuClick(1),
+        "Opening click ignored");
+    Check(Press("A", 2, open: true) == null && captures.Single() == ("A", GameplayAction.ToggleFly)
+        && bindings[GameplayAction.WalkUp] == null && bindings.Capturing == null, "Capture detects existing shortcut");
+    bindings.BeginCapture(GameplayAction.ToggleNoclip, 3);
+    Check(Press("B", 4, open: true) == null && bindings.BlockMenuClick(4) && Press("B", 4) == null
+        && captures.Count == 2 && bindings[GameplayAction.ToggleNoclip] == "B", "Consume captured button");
+    Check(!bindings.BlockMenuClick(5) && Press("B", 5) == GameplayAction.ToggleNoclip, "Next press allowed");
+    bindings.BeginCapture(GameplayAction.ResetPlayer, 6);
+    Check(Press("A", 7, open: true, focused: false) == null && bindings.Capturing == null
+        && bindings[GameplayAction.ResetPlayer] == null, "Focus loss cancels capture");
+    bindings.BeginCapture(GameplayAction.ResetPlayer, 8);
+    Check(Press("A", 9) == null && bindings.Capturing == null && captures.Count == 2, "Closing cancels capture");
+    bindings.Remove(GameplayAction.ToggleNoclip);
+    bindings.TryBind(GameplayAction.ToggleFly, "B", out _);
+    bindings.Save(shortcutFile);
+    File.AppendAllLines(shortcutFile, new[] { "WalkUp=B", "WalkDown=Escape", "JumpUp=F8", "TimeUp=Invalid",
+        "ResetTime=A", "1=A", "Unknown=A", "Fly", "FlightDown=MouseBack" });
+    bindings.Load(shortcutFile);
+    Check(bindings[GameplayAction.ToggleNoclip] == null && Press("A") == null
+        && bindings[GameplayAction.ToggleFly] == "B" && bindings[GameplayAction.ResetTime] == "MouseForward"
+        && bindings[GameplayAction.FlightDown] == "MouseBack", "Removed, replaced and recovered shortcuts");
+    Check(bindings[GameplayAction.WalkUp] == null && bindings[GameplayAction.WalkDown] == null
+        && bindings[GameplayAction.JumpUp] == null && bindings[GameplayAction.TimeUp] == null, "Invalid bindings ignored");
+}
+finally
+{
+    File.Delete(shortcutFile);
+    File.Delete(shortcutFile + ".tmp");
+}
+
 var access = new SessionAccess();
 access.SetConsent(true);
 Check(!access.CanEdit, "Guest cannot grant authority");
@@ -68,6 +123,55 @@ access.Update(0, false);
 Check(!access.CanEdit, "Disconnected");
 access.Update(2, true);
 Check(!access.CanEdit, "No consent across sessions");
+
+var controls = new MovementSettings();
+var clock = new ClockRate();
+clock.Observe(1.5f);
+void Run(GameplayAction action) => GameplayActions.Run(action, access, controls, clock);
+foreach (var action in Enum.GetValues<GameplayAction>())
+{
+    Run(action);
+    Check(controls.Mode == MovementMode.Walk && controls.WalkMultiplier == 1
+        && controls.FlightSpeed == MovementSettings.DefaultFlight && !controls.Jump.Active
+        && clock.Value == 1.5f, $"No action without consent: {action}");
+}
+access.SetConsent(true);
+Run(GameplayAction.ToggleFly);
+Check(controls.Mode == MovementMode.Fly, "Fly shortcut");
+Run(GameplayAction.ToggleNoclip);
+Check(controls.Mode == MovementMode.Noclip, "Switch directly to noclip");
+Run(GameplayAction.ToggleNoclip);
+Check(controls.Mode == MovementMode.Walk, "Exit noclip");
+Run(GameplayAction.WalkUp);
+Run(GameplayAction.FlightUp);
+Run(GameplayAction.JumpUp);
+Check(controls.WalkMultiplier == 1.25f && controls.FlightSpeed == 9 && controls.Jump.Multiplier == 1.25f,
+    "Increase movement settings");
+Run(GameplayAction.WalkDown);
+Run(GameplayAction.FlightDown);
+Run(GameplayAction.JumpDown);
+Check(controls.WalkMultiplier == 1 && controls.FlightSpeed == 8 && controls.Jump.Multiplier == 1,
+    "Decrease movement settings");
+Run(GameplayAction.JumpDown);
+Run(GameplayAction.ToggleFly);
+Run(GameplayAction.ResetPlayer);
+Check(!controls.Jump.Active && controls.Mode == MovementMode.Walk, "Reset player shortcut");
+Run(GameplayAction.ToggleFreeze);
+Run(GameplayAction.TimeUp);
+Check(clock.Value == 0 && clock.Speed == 1.75f, "Frozen speed shortcut");
+Run(GameplayAction.ToggleFreeze);
+Run(GameplayAction.TimeDown);
+Run(GameplayAction.TimeDown);
+Check(clock.Value == 1.25f, "Resume and decrease time");
+Run(GameplayAction.ResetTime);
+Check(clock.Value == 1.5f, "Restore initial time rate");
+GameplayActions.Run(GameplayAction.ToggleFreeze, access, controls, null);
+GameplayActions.Run(GameplayAction.JumpUp, access, null, clock);
+Check(clock.Value == 1.5f && !controls.Jump.Active, "Unavailable action ignored");
+access.Update(2, false);
+Run(GameplayAction.ToggleFreeze);
+Run(GameplayAction.ToggleFly);
+Check(!clock.Frozen && controls.Mode == MovementMode.Walk, "Replacement invalidates shortcuts");
 
 var capsule = ExitCapsule.Create(0.35f, 1.85f, 0.04f, 1, 1, 1);
 Check(capsule.Radius == 0.35f && Math.Abs(capsule.Bottom + 0.535f) < 0.0001f
@@ -95,7 +199,49 @@ Check(movement.FlightStep(0, 0.5f, true, true, 0.2f) == (0f, 0f, 1f), "Analog an
 movement.Mode = MovementMode.Noclip;
 Check(movement.FlightStep(0, 0, false, true, 0.1f) == (0f, -1f, 0f), "Noclip descent");
 Check(movement.FlightStep(0, 1, true, false, 0) == default, "Paused movement");
+var jump = movement.Jump;
+Check(jump.Multiplier == 1 && !jump.Active, "Default jump");
+jump.Set(0);
+Check(jump.Multiplier == 0.25f, "Minimum jump");
+jump.Set(20);
+Check(jump.Multiplier == 5, "Maximum jump");
+jump.Set(float.NaN);
+Check(!jump.Active, "Invalid jump");
+float impulse = 1.5f;
+for (int step = 1; step <= 20; step++)
+{
+    jump.Set(step * 0.25f);
+    jump.Apply(impulse, value => impulse = value);
+    Check(Math.Abs(MathF.Pow(impulse / 1.5f, 2) - step * 0.25f) < 0.00001f, "Height to impulse");
+    jump.Apply(impulse, _ => throw new Exception("Repeated jump write"));
+}
 movement.Reset();
+jump.Apply(impulse, value => impulse = value);
+Check(impulse == 1.5f && !jump.Active, "Reset original jump");
+jump.Set(4);
+jump.Apply(impulse, value => impulse = value);
+jump.Set(1);
+jump.Apply(2f, _ => throw new Exception("External jump overwritten"));
+Check(!jump.Active, "External jump wins");
+foreach (bool written in new[] { false, true })
+{
+    impulse = 1.5f;
+    jump.Set(4);
+    jump.Apply(impulse, value => impulse = value);
+    jump.Set(1);
+    try
+    {
+        jump.Apply(impulse, value =>
+        {
+            if (written) impulse = value;
+            throw new IOException("Simulated write failure");
+        });
+    }
+    catch (IOException) { }
+    Check(jump.Active, "Retain jump state for cleanup");
+    jump.Apply(impulse, value => impulse = value);
+    Check(impulse == 1.5f && !jump.Active, "Retry jump restoration");
+}
 Check(movement.Mode == MovementMode.Walk && movement.WalkMultiplier == 1
     && movement.FlightSpeed == MovementSettings.DefaultFlight, "Movement reset");
 
@@ -150,4 +296,4 @@ rate.ToggleFreeze();
 Check(rate.Value == 1, "Resume originally paused clock");
 rate.MarkApplied();
 Check(rate.RestoreValue(1) == 0, "Restore original pause");
-Console.WriteLine("OK - RNG, 216 combinations, CSV, menu position, session, movement, noclip capsule, 1440 minutes, clock rate");
+Console.WriteLine("OK - RNG, 216 combinations, CSV, menu position, shortcuts, session, movement, jump, noclip capsule, 1440 minutes, clock rate");

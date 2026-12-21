@@ -61,7 +61,7 @@ internal static class LocalInputGuard
 
     public static bool IsCurrent()
     {
-        return owner != null && LocalPlayer.Local == owner
+        return owner != null && LocalPlayer.Local == owner && owner.IsClientInitialized && owner.IsOwner
             && PlayerCamera.InstanceExists && PlayerCamera.Instance == camera
             && GameInput.InstanceExists && GameInput.Instance.PlayerInput == input;
     }

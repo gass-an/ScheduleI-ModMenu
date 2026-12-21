@@ -10,5 +10,10 @@
     <Compile Include="../Casino/Slots/SlotRules.cs" />
     <Compile Include="../Diagnostics/CsvFormat.cs" />
     <Compile Include="../Configuration/WindowPosition.cs" />
+    <Compile Include="../Core/SessionAccess.cs" />
+    <Compile Include="../Player/MovementSettings.cs" />
+    <Compile Include="../Player/ExitCapsule.cs" />
+    <Compile Include="../World/ClockRate.cs" />
+    <Compile Include="../World/ClockRules.cs" />
   </ItemGroup>
 </Project>

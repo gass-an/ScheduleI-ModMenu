@@ -5,7 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $GameDir = (Resolve-Path -LiteralPath $GameDir).Path
-$required = @('MelonLoader\net6\MelonLoader.dll','MelonLoader\net6\0Harmony.dll','MelonLoader\net6\Il2CppInterop.Runtime.dll','MelonLoader\net6\Il2CppInterop.Common.dll','MelonLoader\Il2CppAssemblies\Assembly-CSharp.dll','MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll','MelonLoader\Il2CppAssemblies\UnityEngine.IMGUIModule.dll','MelonLoader\Il2CppAssemblies\UnityEngine.InputLegacyModule.dll','MelonLoader\Il2CppAssemblies\Il2Cppmscorlib.dll','MelonLoader\Il2CppAssemblies\Il2CppFishNet.Runtime.dll')
+$required = @('MelonLoader\net6\MelonLoader.dll','MelonLoader\net6\0Harmony.dll','MelonLoader\net6\Il2CppInterop.Runtime.dll','MelonLoader\net6\Il2CppInterop.Common.dll','MelonLoader\Il2CppAssemblies\Assembly-CSharp.dll','MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll','MelonLoader\Il2CppAssemblies\UnityEngine.PhysicsModule.dll','MelonLoader\Il2CppAssemblies\UnityEngine.IMGUIModule.dll','MelonLoader\Il2CppAssemblies\UnityEngine.InputLegacyModule.dll','MelonLoader\Il2CppAssemblies\Il2Cppmscorlib.dll','MelonLoader\Il2CppAssemblies\Il2CppFishNet.Runtime.dll')
 foreach ($relative in $required) {
     if (-not (Test-Path -LiteralPath (Join-Path $GameDir $relative) -PathType Leaf)) { throw "Missing dependency: $relative" }
 }

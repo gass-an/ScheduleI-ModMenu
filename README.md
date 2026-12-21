@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/gass-an/ScheduleI-ModMenu/actions/workflows/ci.yml/badge.svg)](https://github.com/gass-an/ScheduleI-ModMenu/actions/workflows/ci.yml)
 
-Un menu pour les machines à sous de **Schedule I**. Il s’ouvre dans une partie avec **F8** et démarre en mode Normal.
+Un menu pour **Schedule I**. Il s’ouvre dans une partie avec **F8**. Les machines à sous démarrent en mode Normal.
 
 **[Télécharger la dernière version — GitHub Releases](https://github.com/gass-an/ScheduleI-ModMenu/releases/latest)**
 
@@ -12,7 +12,18 @@ Un menu pour les machines à sous de **Schedule I**. Il s’ouvre dans une parti
 - Dans **Casino → Slots** : résultat **Normal**, **Gains** ou **Jackpot**, avec ciblage **Moi** ou **Tous** lorsque le mode le permet.
 - Affichage du mode actif et des compteurs de corrections.
 
-Les autres onglets sont informatifs pour le moment. Les modes Slots sont destinés à l’hôte ; en coopération, vérifiez les résultats sur chaque poste.
+Les modes Slots sont destinés à l’hôte. En coopération, vérifiez les résultats sur chaque poste.
+
+### Joueur et Monde en développement
+
+Ces réglages restent à valider en jeu. Utilisez une sauvegarde de test. Seul l’hôte peut les modifier. En coopération privée, l’hôte doit confirmer dans le menu que tous les participants sont d’accord. Un changement de groupe annule la confirmation. Les invités peuvent consulter l’heure.
+
+- **Joueur** règle la vitesse au sol de ×0,25 à ×5. **Vol** conserve les collisions et **Noclip** permet de traverser les obstacles. Les deux utilisent la vitesse de vol réglable de 1 à 30 m/s. Fermez le menu, utilisez vos commandes de déplacement habituelles, sautez pour monter et accroupissez-vous pour descendre.
+- Choisissez **Marche** près du sol et dans un espace libre. Si la sortie du noclip est bloquée, le mod vérifie le point de départ avant d’y revenir. Si les deux positions sont occupées, déplacez-vous en noclip puis réessayez. **Rétablir le déplacement d’origine** retire aussi le multiplicateur.
+- **Monde** affiche l’heure sur 24 heures. Ajustez la cible par pas de 1 h, 10 min ou 1 min, puis cliquez sur **Appliquer**. **Revenir à** rappelle l’heure précédente le même jour. Le changement d’heure peut être sauvegardé par le jeu. Revenir en arrière ne défait pas les événements déjà déclenchés.
+- Le rythme de l’horloge va de ×0,25 à ×4. **Figer l’heure** laisse la partie jouable. La minute en cours peut se terminer avant l’arrêt. **Reprendre** utilise la vitesse sélectionnée et **Rétablir le rythme initial** restitue celle du jeu. Les règles de fin de nuit restent actives.
+
+Fermer le menu conserve les réglages. Le mod libère ses commandes et réinitialise les effets temporaires au changement de scène ou à la déconnexion. En coopération, comparez l’heure et les déplacements sur chaque poste.
 
 ## Prérequis et installation
 

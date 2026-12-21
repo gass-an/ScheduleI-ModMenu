@@ -19,6 +19,10 @@ internal static class ModMenuPanel
     private static bool visible, guiFailed, inputFailed, dragging;
     private static Vector2 dragOffset;
 
+    public static bool IsOpen => visible;
+    public static bool GameplayVisible => visible && selectedTab is 1 or 2;
+    public static bool Failed => guiFailed || inputFailed;
+
     public static void Initialize(string dataDirectory)
     {
         positionPath = Path.Combine(dataDirectory, ModSettings.WindowPositionFile);
@@ -125,7 +129,7 @@ internal static class ModMenuPanel
         visible = true;
     }
 
-    private static void Close()
+    public static void Close()
     {
         try
         {
@@ -211,12 +215,14 @@ internal static class ModMenuPanel
             else DrawPlaceholder(x, y, width, bottom,
                 "Fonctionnalité à venir ; diagnostics existants conservés.");
         }
+        else if (selectedTab is 1 or 2)
+        {
+            GameplayTabs.Draw(new Rect(x, y, width, bottom - y), selectedTab == 2);
+        }
         else
         {
             string message = selectedTab switch
             {
-                1 => "Fonctionnalités Joueur à venir.",
-                2 => "Fonctionnalités Monde à venir.",
                 3 => "Diagnostics existants : consulter les journaux et CSV.",
                 _ => "F8 : afficher ou masquer le menu."
             };
@@ -236,8 +242,14 @@ internal static class ModMenuPanel
         float y = window.y + window.height - FooterHeight;
         if (y < window.y + HeaderHeight + TabHeight + 12f) return;
         GUI.Box(new Rect(window.x, y, window.width, FooterHeight), "", MenuTheme.Footer);
+        string status = selectedTab switch
+        {
+            1 => "JOUEUR LOCAL",
+            2 => "HORLOGE DU MONDE",
+            _ => "MODE  " + CasinoModes.ModeName(CasinoModes.CurrentMode)
+        };
         GUI.Label(new Rect(window.x + Padding, y + 7f, Math.Max(1f, window.width - 125f), 22f),
-            "MODE  " + CasinoModes.ModeName(CasinoModes.CurrentMode), MenuTheme.Status);
+            status, MenuTheme.Status);
         GUI.Label(new Rect(window.x + window.width - 98f, y + 7f, 82f, 22f),
             "F8 : fermer", MenuTheme.Version);
     }

@@ -135,9 +135,16 @@ internal static class PlayerControls
         if (!Application.isFocused || !GameInput.InstanceExists || GameInput.IsTyping
             || RebindActionUI.IsRebindingInProgress
             || (PauseMenu.InstanceExists && PauseMenu.Instance.IsPaused)
-            || (UIScreenManager.InstanceExists && UIScreenManager.Instance.HasActiveScreen)
             || !PlayerCamera.InstanceExists || LocalPlayer.LocalPlayerState == null
             || !LocalPlayer.LocalPlayerState.IsAcceptingInput) return false;
+
+        // HasActiveScreen compte aussi les écrans enregistrés mais masqués (FilterPanel).
+        // La caméra et l'état à pied couvrent les interfaces de jeu. Vérifier en plus
+        // les fenêtres contextuelles et les écrans qui interceptent la commande Retour.
+        var screens = UIScreenManager.InstanceExists ? UIScreenManager.Instance : null;
+        if (screens != null && (screens.IsAnyPopupScreenActive() || screens.IsActiveScreenRegisteredForBack()))
+            return false;
+
         var camera = PlayerCamera.Instance;
         var input = GameInput.Instance.PlayerInput;
         return input != null && input.inputIsActive && camera != null && camera.CanLook

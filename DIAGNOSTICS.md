@@ -39,3 +39,9 @@ L’outil rapproche les entrées et sorties par appel et estime l’avancement d
 3. Testez les modes Slots en revenant à Normal entre les séries de tirages.
 4. En coopération privée consentie, alternez hôte et invité sur une même machine. Comparez mise, symboles finaux et solde avant/après **sur chaque poste** ; rapprochez-les des événements `SpinMode` et `GetRandomSymbol` du CSV.
 5. En cas de crash, fermez le jeu, retirez la DLL de `Mods` et conservez localement les journaux et CSV pour l’analyse.
+
+### Vol, noclip et raccourcis après fermeture du menu
+
+1. Associez le vol à une touche et le noclip à un bouton de souris. Rechargez la partie et essayez les deux raccourcis à pied, avant d’ouvrir le menu ou l’inventaire. Le jeu peut déjà avoir enregistré `FilterPanel` alors que son contenu est masqué.
+2. Activez le vol depuis **Joueur**, fermez avec F8 et vérifiez les déplacements, la montée et la descente. Passez en noclip avec la souris, puis revenez à pied avec une seconde pression. Répétez après fermeture par Échap et par le bouton X.
+3. Vérifiez que la pause, un dialogue et une zone de saisie bloquent les raccourcis. Après fermeture, contrôlez la reprise du déplacement, la caméra et les commandes natives. Vérifiez aussi un raccourci **Monde**.

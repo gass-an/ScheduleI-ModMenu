@@ -67,6 +67,26 @@ try
     Check(Press("A") == GameplayAction.ToggleFly && Press("MouseBack") == GameplayAction.ToggleNoclip
         && Press("MouseForward") == GameplayAction.ResetTime, "Shortcut round trip");
     Check(Press("A", open: true) == null && Press("A", focused: false) == null, "Menu and focus gates");
+
+    var solo = new SessionAccess();
+    solo.Update(1, false);
+    var player = new MovementSettings();
+    void Dispatch(string button, int frame, bool open = false)
+    {
+        if (Press(button, frame, open) is GameplayAction action)
+            GameplayActions.Run(action, solo, player, null);
+    }
+    Dispatch("A", 1, open: true);
+    Check(player.Mode == MovementMode.Walk, "No flight shortcut while the menu is open");
+    Dispatch("A", 2);
+    Check(player.Mode == MovementMode.Fly && player.FlightStep(0, 1, false, false, 0.125f).forward > 0,
+        "Keyboard shortcut enables forward flight after closing the menu");
+    Dispatch("MouseBack", 3);
+    Check(player.Mode == MovementMode.Noclip && player.FlightStep(1, 0, true, false, 0.125f) is { right: > 0, up: > 0 },
+        "Mouse shortcut switches to noclip with horizontal and vertical motion");
+    Dispatch("MouseBack", 4);
+    Check(player.Mode == MovementMode.Walk, "Second mouse press restores walking");
+
     bindings.BeginCapture(GameplayAction.WalkUp, 1);
     Check(Press("MouseBack", 1, open: true) == null && captures.Count == 0 && bindings.BlockMenuClick(1),
         "Opening click ignored");

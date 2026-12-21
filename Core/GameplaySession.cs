@@ -9,23 +9,25 @@ namespace ScheduleI.ModMenu.Core;
 
 internal static class GameplaySession
 {
-    private static LocalPlayer? owner;
+    private static NetworkConnection? session;
+    private static bool playerReady;
     private static bool failed;
     private static Action<string>? warn;
     private static readonly List<(int Id, NetworkConnection Connection)> roster = new();
     private const int MaxRestoreAttempts = 3;
-    private static int attemptsLeft;
+    private static int attemptsLeft, consecutiveFailures;
 
     public static SessionAccess Access { get; } = new();
     public static string Status => failed ? "Réglages indisponibles. Consultez le journal."
-        : owner is null ? "En attente du joueur local."
+        : !playerReady ? "En attente du joueur local."
         : !Access.CanEdit ? "Modifications réservées à l’hôte."
         : "Partie solo";
 
     public static void Initialize(Action<string> warning) => warn = warning;
 
     public static void Run(GameplayAction action) =>
-        GameplayActions.Run(action, Access, PlayerControls.Available ? PlayerControls.Settings : null,
+        GameplayActions.Run(action, Access,
+            PlayerControls.Available || action == GameplayAction.ResetPlayer ? PlayerControls.Settings : null,
             WorldClock.CanEdit ? WorldClock.Rate : null);
 
     public static void Update(bool showControls, bool menuOpen, bool menuFailed, GameplayAction? shortcut)
@@ -37,45 +39,63 @@ internal static class GameplaySession
             return;
         }
         bool requested = showControls || shortcut.HasValue;
-        if (failed || (owner is null && !requested)) return;
+        if (failed || (session is null && !requested)) return;
         try
         {
-            var player = LocalPlayer.Local;
-            if (player == null || !player.IsClientInitialized || !player.IsOwner
-                || !LoadManager.InstanceExists || LoadManager.Instance.IsLoading
-                || !LoadManager.Instance.IsGameLoaded || menuFailed
-                || (owner is not null && owner != player))
+            // Une réapparition peut remplacer Player.Local sans changer la
+            // connexion FishNet. Une reconnexion doit toujours repartir à zéro.
+            var client = InstanceFinder.IsClient ? InstanceFinder.ClientManager : null;
+            var connection = client != null ? client.Connection : null;
+            if (connection is null || !connection.IsActive
+                || (session is not null && session.Pointer != connection.Pointer))
             {
-                if (owner is not null) End();
+                if (session is not null) End();
                 return;
             }
-
-            owner = player;
+            session = connection;
             // Sans réglage actif, il suffit de surveiller la déconnexion.
             if (!requested && !PlayerControls.Active && !WorldClock.Active) return;
 
-            UpdateAccess(player);
+            // Surveiller le groupe y compris entre la mort et la réapparition.
+            bool host = InstanceFinder.IsHost;
+            UpdateAccess(host);
             if (!Access.CanEdit) PlayerControls.Reset();
-            else if (requested || PlayerControls.Active) PlayerControls.Update(player, menuOpen);
+            var player = LocalPlayer.Local;
+            if (menuFailed || player == null || !player.IsClientInitialized || !player.IsOwner
+                || (host && !player.IsServerInitialized) || !LoadManager.InstanceExists
+                || LoadManager.Instance.IsLoading || !LoadManager.Instance.IsGameLoaded)
+            {
+                playerReady = false;
+                PlayerControls.Suspend();
+                if (WorldClock.CanEdit || WorldClock.Active) WorldClock.Reset();
+                return;
+            }
+            playerReady = true;
+            if (Access.CanEdit && (requested || PlayerControls.Active)) PlayerControls.Update(player, menuOpen);
             if (requested || WorldClock.Active) WorldClock.Update(Access.CanEdit && !player.IsSleeping);
 
             // Comme les clics IMGUI, le raccourci ne modifie que les réglages.
             // Leur application repasse par la vérification des participants à la frame suivante.
             if (!menuOpen && shortcut is GameplayAction action && PlayerControls.CanAcceptInput())
                 Run(action);
+            consecutiveFailures = 0;
         }
         catch (Exception ex)
         {
-            End();
-            failed = true;
-            warn?.Invoke("Réglages Joueur et Monde suspendus pour cette scène : " + ex);
+            // Une exception pendant le remplacement du personnage ne prouve
+            // pas une déconnexion. Libérer les effets, puis revérifier l'accès.
+            playerReady = false;
+            failed = ++consecutiveFailures >= MaxRestoreAttempts;
+            attemptsLeft = MaxRestoreAttempts;
+            Restore();
+            warn?.Invoke((failed ? "Réglages suspendus pour cette scène : "
+                : "Interruption temporaire des réglages : ") + ex);
         }
     }
 
-    private static void UpdateAccess(LocalPlayer player)
+    private static void UpdateAccess(bool host)
     {
-        var clients = player.IsServerInitialized && InstanceFinder.IsHost
-            ? player.ServerManager.Clients : null;
+        var clients = host ? InstanceFinder.ServerManager.Clients : null;
         int count = clients?.Count ?? 0;
         if (clients == null || count <= 1)
         {
@@ -113,10 +133,13 @@ internal static class GameplaySession
 
     public static void End(bool shutdown = false)
     {
-        owner = null;
+        session = null;
+        playerReady = false;
         failed = false;
+        consecutiveFailures = 0;
         roster.Clear();
         Access.Update(0, false);
+        PlayerControls.Settings.Reset();
         if (attemptsLeft == 0) attemptsLeft = MaxRestoreAttempts;
         Restore();
         // Il n'y aura plus de OnUpdate après le déchargement du mod.
@@ -127,7 +150,7 @@ internal static class GameplaySession
     {
         attemptsLeft--;
         bool error = false;
-        try { PlayerControls.Reset(); }
+        try { PlayerControls.Suspend(); }
         catch (Exception ex)
         {
             error = true;

@@ -245,6 +245,47 @@ foreach (bool written in new[] { false, true })
 Check(movement.Mode == MovementMode.Walk && movement.WalkMultiplier == 1
     && movement.FlightSpeed == MovementSettings.DefaultFlight, "Movement reset");
 
+foreach (var mode in Enum.GetValues<MovementMode>())
+{
+    movement.Mode = mode;
+    movement.SetWalk(2);
+    movement.SetFlight(14);
+    jump.Set(4);
+    impulse = 1.5f;
+    jump.Apply(impulse, value => impulse = value);
+    Check(impulse == 3, "Apply selected jump");
+    jump.Apply(impulse, value => impulse = value, suspended: true);
+    Check(impulse == 1.5f && !jump.Applied && movement.Modified && jump.Multiplier == 4
+        && movement.Mode == mode && movement.WalkMultiplier == 2 && movement.FlightSpeed == 14,
+        $"Suspension preserves {mode} and all multipliers");
+    impulse = 1.25f;
+    jump.Apply(impulse, _ => throw new Exception("Write while suspended"), suspended: true);
+    jump.Apply(impulse, value => impulse = value);
+    Check(impulse == 2.5f, "Reapply jump using the new character's base");
+    jump.Apply(0.75f, _ => throw new Exception("External jump overwritten during suspension"), suspended: true);
+    Check(!jump.Applied && jump.Multiplier == 4, "Retain requested height after an external change");
+    movement.Reset();
+    Check(!movement.Modified && !jump.Active, "Explicit reset cancels pending resumption");
+}
+foreach (var mode in new[] { MovementMode.Fly, MovementMode.Noclip })
+{
+    movement.Mode = mode;
+    Check(movement.Modified, $"Monitor {mode} even at default speeds");
+    movement.Reset();
+}
+movement.SetFlight(16);
+Check(movement.Modified, "Monitor a flight speed selected while walking");
+movement.Reset();
+jump.Set(4);
+impulse = 1;
+jump.Apply(impulse, value => impulse = value);
+try { jump.Apply(impulse, _ => throw new IOException(), suspended: true); }
+catch (IOException) { }
+Check(jump.Applied && jump.Multiplier == 4, "Interrupted suspension retains restoration state");
+jump.Apply(impulse, value => impulse = value, suspended: true);
+Check(!jump.Applied && impulse == 1 && jump.Multiplier == 4, "Retry temporary restoration");
+movement.Reset();
+
 Check(ClockRules.Format(7) == "00:07" && ClockRules.Format(2359) == "23:59", "HH:mm");
 Check(!ClockRules.IsEndOfNight(359) && ClockRules.IsEndOfNight(400)
     && ClockRules.IsEndOfNight(600) && !ClockRules.IsEndOfNight(601), "Night boundaries");
@@ -296,4 +337,4 @@ rate.ToggleFreeze();
 Check(rate.Value == 1, "Resume originally paused clock");
 rate.MarkApplied();
 Check(rate.RestoreValue(1) == 0, "Restore original pause");
-Console.WriteLine("OK - RNG, 216 combinations, CSV, menu position, shortcuts, session, movement, jump, noclip capsule, 1440 minutes, clock rate");
+Console.WriteLine("OK - RNG, 216 combinations, CSV, menu position, shortcuts, session, movement, suspension, jump, noclip capsule, 1440 minutes, clock rate");

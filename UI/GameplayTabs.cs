@@ -27,6 +27,12 @@ internal static class GameplayTabs
             var access = GameplaySession.Access;
             if (world) DrawWorld(x, y, width);
             else if (access.CanEdit && PlayerControls.Available) DrawPlayer(x, y, width);
+            else if (access.CanEdit && PlayerControls.Settings.Modified)
+            {
+                Label(x, y, width, "Déplacement suspendu. Reprise automatique dès que possible.", MenuTheme.Body);
+                if (Button(x, y + 40, width, "Rétablir le déplacement d’origine"))
+                    GameplaySession.Run(GameplayAction.ResetPlayer);
+            }
             else Label(x, y, width, access.CanEdit ? "Revenez à pied pour régler le déplacement."
                 : "Le déplacement concerne uniquement le joueur local de l’hôte.", MenuTheme.Body);
 

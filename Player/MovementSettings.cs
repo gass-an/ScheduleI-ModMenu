@@ -10,6 +10,8 @@ internal sealed class MovementSettings
     public float WalkMultiplier { get; private set; } = 1f;
     public float FlightSpeed { get; private set; } = DefaultFlight;
     public JumpHeight Jump { get; } = new();
+    public bool Modified => Mode != MovementMode.Walk || WalkMultiplier != 1f
+        || FlightSpeed != DefaultFlight || Jump.Multiplier != 1f;
 
     public void SetWalk(float value) =>
         WalkMultiplier = float.IsFinite(value) ? Math.Clamp(value, MinWalk, MaxWalk) : 1f;

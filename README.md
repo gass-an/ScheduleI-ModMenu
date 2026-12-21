@@ -20,11 +20,14 @@ Ces réglages restent à valider en jeu. Utilisez une sauvegarde de test. Seul l
 
 - **Joueur** règle la vitesse au sol et la hauteur du saut de ×0,25 à ×5 par pas de ×0,25. Le saut utilise le multiplicateur d’impulsion du jeu. À gravité constante, viser une hauteur de ×4 demande une impulsion de ×2 au départ du sol. La hauteur réelle dépend aussi du mouvement initial et des obstacles. Le bouton **×1** rétablit chaque réglage séparément.
 - **Vol** conserve les collisions et **Noclip** permet de traverser les obstacles. Les deux utilisent la vitesse de vol réglable de 1 à 30 m/s. Fermez le menu, utilisez vos commandes de déplacement habituelles, sautez pour monter et accroupissez-vous pour descendre.
+- Pendant le **Noclip**, la capsule du joueur local ignore les volumes d’eau de la carte. Le retour automatique à terre lié à ces volumes reprend à la sortie du mode. Les autres dégâts, les véhicules et la limite de profondeur hors carte restent gérés par le jeu.
 - Choisissez **Marche** près du sol et dans un espace libre. Si la sortie du noclip est bloquée, le mod vérifie le point de départ avant d’y revenir. Si les deux positions sont occupées, déplacez-vous en noclip puis réessayez. **Rétablir le déplacement d’origine** réinitialise le mode, les vitesses et la hauteur du saut.
 - **Monde** affiche l’heure sur 24 heures. Ajustez la cible par pas de 1 h, 10 min ou 1 min, puis cliquez sur **Appliquer**. **Revenir à** rappelle l’heure précédente le même jour. Le changement d’heure peut être sauvegardé par le jeu. Revenir en arrière ne défait pas les événements déjà déclenchés.
 - Le rythme de l’horloge va de ×0,25 à ×4. **Figer l’heure** laisse la partie jouable. La minute en cours peut se terminer avant l’arrêt. **Reprendre** utilise la vitesse sélectionnée et **Rétablir le rythme initial** restitue celle du jeu. Les règles de fin de nuit restent actives.
 
-Fermer le menu conserve les réglages. Le mod libère ses commandes et réinitialise les effets temporaires au changement de scène ou à la déconnexion. En coopération, comparez l’heure et les déplacements sur chaque poste.
+Le mode de déplacement, les deux vitesses et la hauteur de saut sont conservés pendant la partie. Les effets sont suspendus quand le jeu reprend la main, notamment pendant un dialogue, une arrestation ou une mort. Ils reprennent automatiquement dès que le personnage est prêt à se déplacer à pied. Même pendant la suspension, **Rétablir le déplacement d’origine** annule cette reprise.
+
+Fermer le menu conserve les réglages. Une déconnexion, un changement de partie ou la perte d’autorisation réinitialise le déplacement. En coopération, comparez l’heure et les déplacements sur chaque poste.
 
 ### Raccourcis
 

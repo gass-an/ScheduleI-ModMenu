@@ -23,32 +23,33 @@ internal static class PlayerControls
     public static MovementSettings Settings { get; } = new();
     public static bool ExitBlocked { get; private set; }
     public static bool Available => movement is not null;
-    public static bool Active => speedStack != null || Settings.WalkMultiplier != 1f || Settings.Jump.Active
-        || Settings.FlightSpeed != MovementSettings.DefaultFlight
-        || mode != MovementMode.Walk || Settings.Mode != MovementMode.Walk;
+    public static bool Active => Settings.Modified || speedStack != null || Settings.Jump.Applied
+        || mode != MovementMode.Walk;
 
     public static void Update(LocalPlayer player, bool menuOpen)
     {
         var current = PlayerMovement.InstanceExists ? PlayerMovement.Instance : null;
-        if (current == null || current.Player != player || !current.gameObject.activeInHierarchy
+        if (!player.PlayerLoaded || current == null || current.Player != player || !current.gameObject.activeInHierarchy
             || Riding(current, player) || current.playerRotCoroutine != null
             || current.IsOnLadder || current.IsRagdolled || player.IsRagdolled || player.IsSleeping
-            || player.IsUnconscious || player.IsArrested || player.Health == null || !player.Health.IsAlive
-            || current.teleport)
+            || player.IsUnconscious || player.IsArrested || player.IsTased || player.Health == null
+            || !player.Health.IsAlive || current.teleport || !current.CanMove || !OnFoot(player, menuOpen)
+            || (Settings.Mode == MovementMode.Noclip && (player.CapCol == null || !player.CapCol.enabled)))
         {
-            Reset();
+            Suspend();
             return;
         }
 
         var body = current.Controller;
         var stack = current.MoveSpeedMultiplierStack;
-        if (movement != current || controller != body) Reset();
+        if (movement != current || controller != body || (flightOwner is not null && flightOwner != player))
+            Suspend();
         // N'acquérir que des composants actifs. Si le jeu reprend la main,
         // ne pas tenter de désactiver ses composants en boucle.
         if (body == null || stack == null || current.enabled != (mode == MovementMode.Walk)
             || body.enabled != (mode != MovementMode.Noclip))
         {
-            Reset();
+            Suspend();
             return;
         }
         movement = current;
@@ -78,8 +79,20 @@ internal static class PlayerControls
                 }
             }
         }
-        if (mode != MovementMode.Walk && !menuOpen && current.CanMove && CanAcceptInput())
+        if (mode == MovementMode.Noclip) WaterProtection.Apply(player.CapCol);
+        if (mode != MovementMode.Walk && !menuOpen && CanAcceptInput())
             Move(body);
+    }
+
+    private static bool OnFoot(LocalPlayer player, bool menuOpen)
+    {
+        // L'état natif change notamment en dialogue et pendant les tâches.
+        // Le menu F8 enregistre sa propre interface et désactive les entrées.
+        if (player.OnFootState == null || !player.OnFootState.IsAcceptingInput
+            || !PlayerCamera.InstanceExists) return false;
+        var camera = PlayerCamera.Instance;
+        return camera != null && !camera.transformOverriden && !camera.FreeCamEnabled
+            && camera.ActiveUIElementCount <= (menuOpen ? 1 : 0);
     }
 
     private static bool Riding(PlayerMovement current, LocalPlayer? player) =>
@@ -109,11 +122,12 @@ internal static class PlayerControls
         appliedSpeed = 1f;
     }
 
-    private static void ApplyJump()
+    private static void ApplyJump(bool suspended = false)
     {
         // Le champ est statique et survit à la destruction du joueur local.
-        if (Settings.Jump.Active)
-            Settings.Jump.Apply(PlayerMovement.JumpMultiplier, static value => PlayerMovement.JumpMultiplier = value);
+        if (suspended ? Settings.Jump.Applied : Settings.Jump.Active)
+            Settings.Jump.Apply(PlayerMovement.JumpMultiplier,
+                static value => PlayerMovement.JumpMultiplier = value, suspended);
     }
 
     public static bool CanAcceptInput()
@@ -150,11 +164,21 @@ internal static class PlayerControls
 
     private static void StopFlight(bool forced)
     {
+        try { RestoreComponents(forced); }
+        finally
+        {
+            // Une sortie refusée dans un obstacle conserve le noclip et sa protection.
+            if (forced || !disabledController) WaterProtection.Restore();
+        }
+    }
+
+    private static void RestoreComponents(bool forced)
+    {
         if (!disabledMovement && !disabledController) return;
         var player = flightOwner;
-        if (player != null && LocalPlayer.Local == player && player.IsClientInitialized && player.IsOwner
-            && movement != null && movement.Player == player
-            && PlayerMovement.InstanceExists && PlayerMovement.Instance == movement)
+        // La référence Local peut disparaître avant les composants que nous
+        // avons désactivés. Restituer seulement les instances acquises.
+        if (player != null && movement != null && movement.Player == player)
         {
             try
             {
@@ -196,7 +220,9 @@ internal static class PlayerControls
         bool release = forced;
         try
         {
-            bool canRelocate = player.IsServerInitialized && !player.IsSleeping && !player.IsArrested
+            bool canRelocate = LocalPlayer.Local == player && player.IsOwner && player.IsClientInitialized
+                && player.IsServerInitialized && PlayerMovement.InstanceExists && PlayerMovement.Instance == current
+                && !player.IsSleeping && !player.IsArrested
                 && !player.IsRagdolled && !current.IsRagdolled && !player.IsUnconscious
                 && player.Health != null && player.Health.IsAlive && current.gameObject.activeInHierarchy;
             release = !canRelocate || TryExitNoclip(current, body, forced) || forced;
@@ -251,17 +277,26 @@ internal static class PlayerControls
     public static void Reset()
     {
         Settings.Reset();
+        Suspend();
+    }
+
+    public static void Suspend()
+    {
+        // Les réglages appartiennent à la session. Seuls les effets et les
+        // références au personnage sont libérés lors d'une interruption.
+        if (movement is null && !Settings.Jump.Applied && speedStack == null) return;
         try { StopFlight(forced: true); }
         finally
         {
             try { RemoveSpeed(); }
-            finally { ApplyJump(); }
+            finally { ApplyJump(suspended: true); }
         }
         Forget();
     }
 
     public static void Forget()
     {
+        WaterProtection.Forget();
         Settings.Jump.Forget();
         flightOwner = null;
         movement = null;

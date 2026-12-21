@@ -7,25 +7,26 @@ internal sealed class JumpHeight
     private float? applied, pending;
 
     public float Multiplier { get; private set; } = 1f;
-    public bool Active => Multiplier != 1f || applied.HasValue || pending.HasValue;
+    public bool Applied => applied.HasValue || pending.HasValue;
+    public bool Active => Multiplier != 1f || Applied;
 
     public void Set(float height) =>
         Multiplier = float.IsFinite(height) ? Math.Clamp(MathF.Round(height / Step) * Step, Min, Max) : 1f;
 
-    public void Apply(float current, Action<float> write)
+    public void Apply(float current, Action<float> write, bool suspended = false)
     {
-        if (!Active) return;
-        if (!applied.HasValue && !pending.HasValue) original = current;
-        else if (current != applied && current != pending)
+        if (!Applied || (current != applied && current != pending))
         {
-            // Une commande native a repris la main, même pendant une restauration.
+            // Le jeu a pu changer la base pendant une interaction. Ne jamais
+            // restaurer l'ancienne valeur par-dessus celle du nouveau personnage.
             Forget();
-            return;
+            if (suspended || Multiplier == 1f) return;
+            original = current;
         }
 
         // JumpRoutine ajoute 5,25 × JumpMultiplier à la vitesse verticale.
         // À gravité constante et au repos, la hauteur varie comme le carré de cette vitesse.
-        float target = original * MathF.Sqrt(Multiplier);
+        float target = suspended ? original : original * MathF.Sqrt(Multiplier);
         if (!float.IsFinite(target))
         {
             Forget();
@@ -38,12 +39,8 @@ internal sealed class JumpHeight
             write(target);
         }
         pending = null;
-        applied = Multiplier == 1f ? null : target;
+        applied = target == original ? null : target;
     }
 
-    public void Forget()
-    {
-        Multiplier = 1f;
-        applied = pending = null;
-    }
+    public void Forget() => applied = pending = null;
 }

@@ -1,4 +1,5 @@
 using ScheduleI.ModMenu.Configuration;
+using ScheduleI.ModMenu.Core;
 using ScheduleI.ModMenu.Casino.Slots;
 using ScheduleI.ModMenu.Player;
 using UnityEngine;
@@ -7,10 +8,10 @@ namespace ScheduleI.ModMenu.UI;
 
 internal static class ModMenuPanel
 {
-    private const float PreferredWidth = 560f, PreferredHeight = 460f, Margin = 8f;
+    private const float PreferredWidth = 600f, PreferredHeight = 612f, Margin = 8f;
     private const float HeaderHeight = 44f, TabHeight = 32f, FooterHeight = 36f;
     private const float Padding = 16f, Gap = 6f;
-    private static readonly string[] Tabs = { "Casino", "Joueur", "Monde", "Debug", "Paramètres" };
+    private static readonly string[] Tabs = { "Casino", "Joueur", "Monde", "Raccourcis" };
     private static readonly string[] CasinoTabs = { "Slots", "Blackjack", "Ride the Bus" };
 
     private static Rect window;
@@ -18,6 +19,11 @@ internal static class ModMenuPanel
     private static int selectedTab, selectedCasinoTab;
     private static bool visible, guiFailed, inputFailed, dragging;
     private static Vector2 dragOffset;
+
+    public static bool IsOpen => visible;
+    public static bool GameplayVisible => visible && selectedTab is 0 or 1 or 2;
+    public static bool WorldVisible => visible && selectedTab == 2;
+    public static bool Failed => guiFailed || inputFailed;
 
     public static void Initialize(string dataDirectory)
     {
@@ -33,21 +39,38 @@ internal static class ModMenuPanel
         FitToScreen();
     }
 
-    public static void Update()
+    public static GameplayAction? Update()
     {
-        if (inputFailed || guiFailed) return;
+        if (inputFailed || guiFailed) return null;
         try
         {
             if (visible && !LocalInputGuard.IsCurrent())
             {
                 Close();
-                return;
+                return null;
             }
-            if (Input.GetKeyDown(ModSettings.ToggleMenuKey))
+            bool escape = visible && Input.GetKeyDown(KeyCode.Escape);
+            if (escape || Input.GetKeyDown(ModSettings.ToggleMenuKey))
             {
-                if (visible) Close();
-                else Open();
+                if (ShortcutInput.Capturing.HasValue)
+                {
+                    ShortcutInput.CancelCapture();
+                    return null;
+                }
             }
+            else
+            {
+                var action = ShortcutInput.Update(visible);
+                if (action != GameplayAction.ToggleMenu) return action;
+                if (visible && ShortcutInput.MenuUsesLeftClick)
+                {
+                    // Le clic gauche reste disponible pour les contrôles IMGUI.
+                    var mouse = Input.mousePosition;
+                    if (window.Contains(new Vector2(mouse.x, Screen.height - mouse.y))) return null;
+                }
+            }
+            if (visible) Close();
+            else Open();
         }
         catch (Exception ex)
         {
@@ -55,6 +78,7 @@ internal static class ModMenuPanel
             Close();
             CasinoModes.Say("Entrée du menu indisponible : " + ex.Message);
         }
+        return null;
     }
 
     public static void Draw()
@@ -70,7 +94,7 @@ internal static class ModMenuPanel
             {
                 GUI.color = Color.white;
                 GUI.backgroundColor = Color.white;
-                GUI.enabled = true;
+                GUI.enabled = !ShortcutInput.BlockMenuClick;
                 DrawMenu();
             }
             finally
@@ -91,7 +115,7 @@ internal static class ModMenuPanel
     private static void DrawMenu()
     {
         FitToScreen();
-        HandleDrag();
+        if (GUI.enabled) HandleDrag();
         GUI.Box(window, "", MenuTheme.Panel);
         GUI.Box(new Rect(window.x, window.y, window.width, HeaderHeight), "", MenuTheme.Header);
         GUI.Label(new Rect(window.x + Padding, window.y + 7f, Math.Max(1f, window.width - 126f), 30f),
@@ -125,8 +149,9 @@ internal static class ModMenuPanel
         visible = true;
     }
 
-    private static void Close()
+    public static void Close()
     {
+        ShortcutInput.CancelCapture();
         try
         {
             if (visible) SavePosition();
@@ -211,17 +236,11 @@ internal static class ModMenuPanel
             else DrawPlaceholder(x, y, width, bottom,
                 "Fonctionnalité à venir ; diagnostics existants conservés.");
         }
-        else
+        else if (selectedTab is 1 or 2)
         {
-            string message = selectedTab switch
-            {
-                1 => "Fonctionnalités Joueur à venir.",
-                2 => "Fonctionnalités Monde à venir.",
-                3 => "Diagnostics existants : consulter les journaux et CSV.",
-                _ => "F8 : afficher ou masquer le menu."
-            };
-            DrawPlaceholder(x, y, width, bottom, message);
+            GameplayTabs.Draw(new Rect(x, y, width, bottom - y), selectedTab == 2);
         }
+        else ShortcutsTab.Draw(new Rect(x, y, width, bottom - y));
     }
 
     private static void DrawPlaceholder(float x, float y, float width, float bottom, string message)
@@ -236,9 +255,16 @@ internal static class ModMenuPanel
         float y = window.y + window.height - FooterHeight;
         if (y < window.y + HeaderHeight + TabHeight + 12f) return;
         GUI.Box(new Rect(window.x, y, window.width, FooterHeight), "", MenuTheme.Footer);
-        GUI.Label(new Rect(window.x + Padding, y + 7f, Math.Max(1f, window.width - 125f), 22f),
-            "MODE  " + CasinoModes.ModeName(CasinoModes.CurrentMode), MenuTheme.Status);
-        GUI.Label(new Rect(window.x + window.width - 98f, y + 7f, 82f, 22f),
-            "F8 : fermer", MenuTheme.Version);
+        string status = selectedTab switch
+        {
+            1 => "JOUEUR LOCAL",
+            2 => "HEURE ET MÉTÉO",
+            3 => "RACCOURCIS",
+            _ => "MODE  " + CasinoModes.ModeName(CasinoModes.CurrentMode)
+        };
+        GUI.Label(new Rect(window.x + Padding, y + 7f, Math.Max(1f, window.width - 163f), 22f),
+            status, MenuTheme.Status);
+        GUI.Label(new Rect(window.x + window.width - 136f, y + 7f, 120f, 22f),
+            ShortcutInput.Capturing.HasValue ? "Échap · annuler" : "F8 ou Échap · fermer", MenuTheme.Version);
     }
 }

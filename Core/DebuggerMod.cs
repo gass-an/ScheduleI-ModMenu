@@ -21,6 +21,8 @@ public sealed class DebuggerMod : MelonMod
             string dir = Path.Combine(game, "UserData", ModSettings.DataFolder);
             TraceLog.Open(dir);
             LocalInputGuard.Initialize(message => LoggerInstance.Warning(message));
+            GameplaySession.Initialize(dir, message => LoggerInstance.Warning(message));
+            ShortcutInput.Initialize(dir, message => LoggerInstance.Warning(message));
             ModMenuPanel.Initialize(dir);
             LoggerInstance.Msg("CSV: " + TraceLog.FilePath);
         }
@@ -43,13 +45,24 @@ public sealed class DebuggerMod : MelonMod
     {
         TraceLog.FlushIfDue();
         CasinoModes.Update();
-        ModMenuPanel.Update();
+        var shortcut = ModMenuPanel.Update();
+        GameplaySession.Update(ModMenuPanel.GameplayVisible, ModMenuPanel.WorldVisible,
+            ModMenuPanel.IsOpen, ModMenuPanel.Failed, shortcut);
     }
     public override void OnGUI() => ModMenuPanel.Draw();
+    public override void OnSceneWasUnloaded(int buildIndex, string sceneName)
+    {
+        // FishNet décharge aussi le menu hors ligne après le chargement en ligne.
+        // Main et Tutorial sont les deux scènes de jeu de LoadManager.
+        if (sceneName is not ("Main" or "Tutorial")) return;
+        GameplaySession.End();
+        ModMenuPanel.Close();
+    }
+
     public override void OnDeinitializeMelon()
     {
+        GameplaySession.End(shutdown: true);
         ModMenuPanel.Shutdown();
-        CasinoModes.Reset();
         TraceLog.Close();
     }
 }

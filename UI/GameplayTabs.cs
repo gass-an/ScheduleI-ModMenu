@@ -7,25 +7,31 @@ namespace ScheduleI.ModMenu.UI;
 
 internal static class GameplayTabs
 {
-    private const float Gap = 6f, ContentHeight = 314f, MinWidth = 444f;
+    private const float Gap = 6f, PlayerHeight = 314f, WorldHeight = 460f, MinWidth = 480f;
     private static readonly int[] TimeSteps = { -60, -10, -1, 1, 10, 60 };
     private static readonly string[] StepLabels = { "-1 h", "-10 min", "-1 min", "+1 min", "+10 min", "+1 h" };
-    private static Vector2 scroll;
+    private static Vector2 playerScroll, worldScroll;
 
     public static void Draw(Rect area, bool world)
     {
         if (area.height < 1 || area.width < 1) return;
-        bool compact = area.height < ContentHeight || area.width < MinWidth;
+        float height = world ? WorldHeight : PlayerHeight;
+        ref Vector2 scroll = ref (world ? ref worldScroll : ref playerScroll);
+        bool compact = area.height < height || area.width < MinWidth;
         float width = compact ? Math.Max(MinWidth, area.width - 20f) : area.width;
         if (compact)
-            scroll = GUI.BeginScrollView(area, scroll, new Rect(0, 0, width, ContentHeight),
+            scroll = GUI.BeginScrollView(area, scroll, new Rect(0, 0, width, height),
                 false, false, GUI.skin.horizontalScrollbar, GUI.skin.verticalScrollbar, GUI.skin.scrollView);
         float x = compact ? 0 : area.x;
         float y = compact ? 0 : area.y;
         try
         {
             var access = GameplaySession.Access;
-            if (world) DrawWorld(x, y, width);
+            if (world)
+            {
+                DrawClock(x, y, width);
+                DrawWeather(x, y + (WorldClock.CanEdit ? 274 : 104), width);
+            }
             else if (access.CanEdit && PlayerControls.Available) DrawPlayer(x, y, width);
             else if (access.CanEdit && PlayerControls.Settings.Modified)
             {
@@ -36,14 +42,7 @@ internal static class GameplayTabs
             else Label(x, y, width, access.CanEdit ? "Revenez à pied pour régler le déplacement."
                 : "Le déplacement concerne uniquement le joueur local de l’hôte.", MenuTheme.Body);
 
-            if (access.IsCoop)
-            {
-                string consent = access.CanEdit ? "Coopération privée confirmée   •   Retirer l’accord"
-                    : "Je confirme une partie privée avec l’accord de tous";
-                if (Button(x, y + 282, width, consent, access.CanEdit))
-                    access.SetConsent(!access.CanEdit);
-            }
-            else Label(x, y + 282, width, GameplaySession.Status, MenuTheme.Muted);
+            DrawAccess(x, y + height - 32, width);
         }
         finally { if (compact) GUI.EndScrollView(true); }
     }
@@ -69,13 +68,51 @@ internal static class GameplayTabs
             GameplayAction.FlightDown, GameplayAction.FlightUp,
             () => settings.SetFlight(MovementSettings.DefaultFlight), flight: true);
         ValueRow(x, y + 194, width, "HAUTEUR DU SAUT", settings.Jump.Multiplier,
-            GameplayAction.JumpDown, GameplayAction.JumpUp, () => settings.Jump.Set(1f));
+            GameplayAction.JumpDown, GameplayAction.JumpUp, () => settings.SetJump(1f));
 
         if (Button(x, y + 246, width, "Rétablir le déplacement d’origine"))
             GameplaySession.Run(GameplayAction.ResetPlayer);
     }
 
-    private static void DrawWorld(float x, float y, float width)
+    public static void DrawAccess(float x, float y, float width)
+    {
+        var access = GameplaySession.Access;
+        if (access.IsCoop)
+        {
+            string consent = access.CanEdit ? "Coopération privée confirmée   •   Retirer l’accord"
+                : "Je confirme une partie privée avec l’accord de tous";
+            if (Button(x, y, width, consent, access.CanEdit))
+                access.SetConsent(!access.CanEdit);
+        }
+        else Label(x, y, width, GameplaySession.Status, MenuTheme.Muted);
+    }
+
+    private static void DrawWeather(float x, float y, float width)
+    {
+        GUI.Box(new Rect(x, y, width, 40), "", MenuTheme.Card);
+        Label(x + 12, y + 4, 80, "MÉTÉO", MenuTheme.Section);
+        Label(x + 92, y + 4, width - 104, WorldWeather.Current, MenuTheme.Body);
+        if (!WorldWeather.CanEdit || WorldWeather.Selection is not { Selected: string id } selection)
+        {
+            if (!GameplaySession.Access.CanEdit)
+                Label(x, y + 44, width, "Météo en lecture seule.", MenuTheme.Muted);
+            return;
+        }
+
+        if (Button(x, y + 48, 42, "<")) selection.Cycle(-1);
+        Label(x + 56, y + 48, width - 112, WeatherSelection.Label(id), MenuTheme.Body);
+        if (Button(x + width - 42, y + 48, 42, ">")) selection.Cycle(1);
+        float half = (width - Gap) / 2;
+        if (Button(x, y + 86, half, "Appliquer la séquence", true)) WorldWeather.Request(natural: false);
+        if (WorldWeather.CanRestoreNatural)
+        {
+            if (Button(x + half + Gap, y + 86, half, "Cycle naturel")) WorldWeather.Request(natural: true);
+        }
+        else GUI.Box(new Rect(x + half + Gap, y + 86, half, 32), "Cycle naturel", MenuTheme.DisabledButton);
+        Label(x, y + 118, width, "La séquence évolue avec l’heure. Le jeu reprend la main au réveil.", MenuTheme.Muted);
+    }
+
+    private static void DrawClock(float x, float y, float width)
     {
         float half = (width - Gap) / 2;
         ClockCard(x, y, half, "HEURE", WorldClock.Current);

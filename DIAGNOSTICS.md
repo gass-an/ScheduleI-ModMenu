@@ -45,3 +45,13 @@ L’outil rapproche les entrées et sorties par appel et estime l’avancement d
 1. Associez le vol à une touche et le noclip à un bouton de souris. Rechargez la partie et essayez les deux raccourcis à pied, avant d’ouvrir le menu ou l’inventaire. Le jeu peut déjà avoir enregistré `FilterPanel` alors que son contenu est masqué.
 2. Activez le vol depuis **Joueur**, fermez avec F8 et vérifiez les déplacements, la montée et la descente. Passez en noclip avec la souris, puis revenez à pied avec une seconde pression. Répétez après fermeture par Échap et par le bouton X.
 3. Vérifiez que la pause, un dialogue et une zone de saisie bloquent les raccourcis. Après fermeture, contrôlez la reprise du déplacement, la caméra et les commandes natives. Vérifiez aussi un raccourci **Monde**.
+4. Changez les vitesses et le saut puis quittez la partie en noclip. Relancez le jeu. Avant d’ouvrir le menu, vérifiez le retour en Marche, la vitesse au sol et le saut. Contrôlez ensuite la vitesse de vol. Rétablissez le déplacement d’origine et vérifiez les valeurs après une nouvelle connexion.
+5. Associez une commande au menu et tentez de la réutiliser pour le casino. Vérifiez que le conflit conserve les deux associations précédentes. Pendant la capture, essayez F8 et Échap. Testez ensuite la fermeture et la réouverture avec la commande personnalisée.
+
+### Météo et coopération privée
+
+Dans la version 0.4.7f12, `EnvironmentManager.WeatherSequences` fournit les choix de la scène. `GetCurrentWeather` lit le profil actif, le profil voisin et leur mélange. Le serveur traite `SetWeatherSequence` et crée les volumes réseau. FishNet transmet l’initialisation de chaque `WeatherVolume` aux observateurs. `SetRandomWeatherSequence` correspond au choix quotidien effectué par le jeu au réveil.
+
+1. Placez l’hôte et un invité au même endroit à l’extérieur. Comparez le ciel et les précipitations. Si l’invité utilise déjà le mod, vérifiez que la météo est en lecture seule.
+2. Après confirmation de l’accord, passez du ciel dégagé à la forte pluie puis à une séquence évolutive. Comparez les effets sur chaque poste à la même heure. Testez **Cycle naturel**, le réveil et l’arrivée d’un invité en cours de partie.
+3. Vérifiez que le changement de groupe bloque les nouvelles commandes météo et casino jusqu’à une nouvelle confirmation. Contrôlez les journaux Unity et FishNet pour détecter une erreur de création ou de retrait des volumes.

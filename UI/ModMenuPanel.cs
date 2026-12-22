@@ -8,10 +8,10 @@ namespace ScheduleI.ModMenu.UI;
 
 internal static class ModMenuPanel
 {
-    private const float PreferredWidth = 560f, PreferredHeight = 460f, Margin = 8f;
+    private const float PreferredWidth = 600f, PreferredHeight = 612f, Margin = 8f;
     private const float HeaderHeight = 44f, TabHeight = 32f, FooterHeight = 36f;
     private const float Padding = 16f, Gap = 6f;
-    private static readonly string[] Tabs = { "Casino", "Joueur", "Monde", "Raccourcis", "Debug", "Paramètres" };
+    private static readonly string[] Tabs = { "Casino", "Joueur", "Monde", "Raccourcis" };
     private static readonly string[] CasinoTabs = { "Slots", "Blackjack", "Ride the Bus" };
 
     private static Rect window;
@@ -21,7 +21,8 @@ internal static class ModMenuPanel
     private static Vector2 dragOffset;
 
     public static bool IsOpen => visible;
-    public static bool GameplayVisible => visible && selectedTab is 1 or 2;
+    public static bool GameplayVisible => visible && selectedTab is 0 or 1 or 2;
+    public static bool WorldVisible => visible && selectedTab == 2;
     public static bool Failed => guiFailed || inputFailed;
 
     public static void Initialize(string dataDirectory)
@@ -48,13 +49,28 @@ internal static class ModMenuPanel
                 Close();
                 return null;
             }
-            if (visible && Input.GetKeyDown(KeyCode.Escape)) Close();
-            else if (Input.GetKeyDown(ModSettings.ToggleMenuKey))
+            bool escape = visible && Input.GetKeyDown(KeyCode.Escape);
+            if (escape || Input.GetKeyDown(ModSettings.ToggleMenuKey))
             {
-                if (visible) Close();
-                else Open();
+                if (ShortcutInput.Capturing.HasValue)
+                {
+                    ShortcutInput.CancelCapture();
+                    return null;
+                }
             }
-            else return ShortcutInput.Update(visible);
+            else
+            {
+                var action = ShortcutInput.Update(visible);
+                if (action != GameplayAction.ToggleMenu) return action;
+                if (visible && ShortcutInput.MenuUsesLeftClick)
+                {
+                    // Le clic gauche reste disponible pour les contrôles IMGUI.
+                    var mouse = Input.mousePosition;
+                    if (window.Contains(new Vector2(mouse.x, Screen.height - mouse.y))) return null;
+                }
+            }
+            if (visible) Close();
+            else Open();
         }
         catch (Exception ex)
         {
@@ -224,19 +240,7 @@ internal static class ModMenuPanel
         {
             GameplayTabs.Draw(new Rect(x, y, width, bottom - y), selectedTab == 2);
         }
-        else if (selectedTab == 3)
-        {
-            ShortcutsTab.Draw(new Rect(x, y, width, bottom - y));
-        }
-        else
-        {
-            string message = selectedTab switch
-            {
-                4 => "Diagnostics existants : consulter les journaux et CSV.",
-                _ => "F8 ouvre et ferme le menu. Échap le ferme."
-            };
-            DrawPlaceholder(x, y, width, bottom, message);
-        }
+        else ShortcutsTab.Draw(new Rect(x, y, width, bottom - y));
     }
 
     private static void DrawPlaceholder(float x, float y, float width, float bottom, string message)
@@ -254,13 +258,13 @@ internal static class ModMenuPanel
         string status = selectedTab switch
         {
             1 => "JOUEUR LOCAL",
-            2 => "HORLOGE DU MONDE",
-            3 => "RACCOURCIS • MENU FERMÉ",
+            2 => "HEURE ET MÉTÉO",
+            3 => "RACCOURCIS",
             _ => "MODE  " + CasinoModes.ModeName(CasinoModes.CurrentMode)
         };
         GUI.Label(new Rect(window.x + Padding, y + 7f, Math.Max(1f, window.width - 163f), 22f),
             status, MenuTheme.Status);
         GUI.Label(new Rect(window.x + window.width - 136f, y + 7f, 120f, 22f),
-            "F8 ou Échap · fermer", MenuTheme.Version);
+            ShortcutInput.Capturing.HasValue ? "Échap · annuler" : "F8 ou Échap · fermer", MenuTheme.Version);
     }
 }

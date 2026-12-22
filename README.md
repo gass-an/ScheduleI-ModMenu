@@ -12,11 +12,11 @@ Un menu pour **Schedule I**. Il s’ouvre dans une partie avec **F8**. Les machi
 - Dans **Casino → Slots** : résultat **Normal**, **Gains** ou **Jackpot**, avec ciblage **Moi** ou **Tous** lorsque le mode le permet.
 - Affichage du mode actif et des compteurs de corrections.
 
-Les modes Slots sont destinés à l’hôte. En coopération, vérifiez les résultats sur chaque poste.
+Seul l’hôte peut modifier le mode des Slots. En coopération privée, confirmez l’accord des participants dans **Casino**, **Joueur** ou **Monde**. Un changement de groupe annule l’accord et ramène les Slots en mode Normal. Vérifiez les résultats sur chaque poste.
 
 ### Joueur et Monde en développement
 
-Ces réglages restent à valider en jeu. Utilisez une sauvegarde de test. Seul l’hôte peut les modifier. En coopération privée, l’hôte doit confirmer dans le menu que tous les participants sont d’accord. Un changement de groupe annule la confirmation. Les invités peuvent consulter l’heure.
+Ces réglages restent à valider en jeu. Utilisez une sauvegarde de test. Les mêmes règles d’autorisation s’appliquent au joueur et au monde. Les invités peuvent consulter l’heure et la météo.
 
 - **Joueur** règle la vitesse au sol et la hauteur du saut de ×0,25 à ×5 par pas de ×0,25. Le saut utilise le multiplicateur d’impulsion du jeu. À gravité constante, viser une hauteur de ×4 demande une impulsion de ×2 au départ du sol. La hauteur réelle dépend aussi du mouvement initial et des obstacles. Le bouton **×1** rétablit chaque réglage séparément.
 - **Vol** conserve les collisions et **Noclip** permet de traverser les obstacles. Les deux utilisent la vitesse de vol réglable de 1 à 30 m/s. Fermez le menu, utilisez vos commandes de déplacement habituelles, sautez pour monter et accroupissez-vous pour descendre.
@@ -24,14 +24,18 @@ Ces réglages restent à valider en jeu. Utilisez une sauvegarde de test. Seul l
 - Choisissez **Marche** près du sol et dans un espace libre. Si la sortie du noclip est bloquée, le mod vérifie le point de départ avant d’y revenir. Si les deux positions sont occupées, déplacez-vous en noclip puis réessayez. **Rétablir le déplacement d’origine** réinitialise le mode, les vitesses et la hauteur du saut.
 - **Monde** affiche l’heure sur 24 heures. Ajustez la cible par pas de 1 h, 10 min ou 1 min, puis cliquez sur **Appliquer**. **Revenir à** rappelle l’heure précédente le même jour. Le changement d’heure peut être sauvegardé par le jeu. Revenir en arrière ne défait pas les événements déjà déclenchés.
 - Le rythme de l’horloge va de ×0,25 à ×4. **Figer l’heure** laisse la partie jouable. La minute en cours peut se terminer avant l’arrêt. **Reprendre** utilise la vitesse sélectionnée et **Rétablir le rythme initial** restitue celle du jeu. Les règles de fin de nuit restent actives.
+- Dans **Monde**, la météo affichée correspond aux volumes présents autour du joueur. Pendant une transition, le pourcentage indique la contribution du profil voisin. Parcourez les séquences de la scène avec les flèches puis choisissez **Appliquer la séquence**. Certaines évoluent selon l’heure. **Cycle naturel** relance le choix quotidien du jeu. Le jeu reprend aussi la main au réveil.
 
-Le mode de déplacement, les deux vitesses et la hauteur de saut sont conservés pendant la partie. Les effets sont suspendus quand le jeu reprend la main, notamment pendant un dialogue, une arrestation ou une mort. Ils reprennent automatiquement dès que le personnage est prêt à se déplacer à pied. Même pendant la suspension, **Rétablir le déplacement d’origine** annule cette reprise.
+Le mod enregistre automatiquement les deux vitesses et le multiplicateur de saut dans `UserData\ScheduleI-ModMenu\movement.txt`. Il les réapplique dès que le joueur local est prêt et autorisé, même sans ouvrir le menu. **Rétablir le déplacement d’origine** enregistre les valeurs par défaut, soit ×1 au sol, 8 m/s en vol et ×1 au saut.
 
-Fermer le menu conserve les réglages. Une déconnexion, un changement de partie ou la perte d’autorisation réinitialise le déplacement. En coopération, comparez l’heure et les déplacements sur chaque poste.
+Chaque nouvelle partie démarre en **Marche**. Pendant la même session, un dialogue, une arrestation ou une mort suspend les effets. Le mode choisi reprend dès que le personnage est prêt à se déplacer à pied. Une déconnexion ou une perte d’autorisation rétablit les commandes natives et conserve les préférences sur disque.
 
 ### Raccourcis
 
-Ouvrez **Raccourcis**, cliquez sur **Associer** ou sur la touche affichée, puis appuyez sur une touche ou un bouton de souris. Les boutons latéraux arrière et avant sont pris en charge. **Effacer** supprime une association. **F8** et **Échap** restent réservées au menu et le ferment aussi pendant la capture.
+Ouvrez **Raccourcis**, cliquez sur **Associer** ou sur la touche affichée, puis appuyez sur une touche ou un bouton de souris. Les boutons latéraux arrière et avant sont pris en charge. **Effacer** supprime une association. Pendant la capture, **F8** ou **Échap** annule l’association en cours et laisse le menu ouvert.
+
+- **Menu** permet de choisir une commande supplémentaire pour ouvrir et fermer la fenêtre. Si vous choisissez le clic gauche, cliquez en dehors de la fenêtre pour la fermer. **F8** reste disponible et **Échap** ferme le menu.
+- **Casino** permet de choisir **Normal**, **Gains** ou **Jackpot**. Le raccourci **Moi / Tous** change la cible en mode Gains ou Jackpot lorsque les deux cibles sont disponibles.
 
 Aucun raccourci de jeu n’est attribué par défaut. Les associations sont enregistrées automatiquement dans `UserData\ScheduleI-ModMenu\shortcuts.txt`. Un doublon conserve les deux réglages précédents. Un avertissement signale les conflits détectés avec les commandes du jeu. Les commandes natives restent actives.
 

@@ -10,14 +10,32 @@ internal sealed class MovementSettings
     public float WalkMultiplier { get; private set; } = 1f;
     public float FlightSpeed { get; private set; } = DefaultFlight;
     public JumpHeight Jump { get; } = new();
+    public event Action? PreferencesChanged;
     public bool Modified => Mode != MovementMode.Walk || WalkMultiplier != 1f
         || FlightSpeed != DefaultFlight || Jump.Multiplier != 1f;
 
-    public void SetWalk(float value) =>
-        WalkMultiplier = float.IsFinite(value) ? Math.Clamp(value, MinWalk, MaxWalk) : 1f;
+    public void SetWalk(float value)
+    {
+        float next = float.IsFinite(value) ? Math.Clamp(value, MinWalk, MaxWalk) : 1f;
+        if (WalkMultiplier == next) return;
+        WalkMultiplier = next;
+        PreferencesChanged?.Invoke();
+    }
 
-    public void SetFlight(float value) =>
-        FlightSpeed = float.IsFinite(value) ? Math.Clamp(value, MinFlight, MaxFlight) : DefaultFlight;
+    public void SetFlight(float value)
+    {
+        float next = float.IsFinite(value) ? Math.Clamp(value, MinFlight, MaxFlight) : DefaultFlight;
+        if (FlightSpeed == next) return;
+        FlightSpeed = next;
+        PreferencesChanged?.Invoke();
+    }
+
+    public void SetJump(float value)
+    {
+        float previous = Jump.Multiplier;
+        Jump.Set(value);
+        if (previous != Jump.Multiplier) PreferencesChanged?.Invoke();
+    }
 
     public void Reset()
     {
@@ -25,6 +43,7 @@ internal sealed class MovementSettings
         WalkMultiplier = 1f;
         FlightSpeed = DefaultFlight;
         Jump.Set(1f);
+        PreferencesChanged?.Invoke();
     }
 
     // Préserve l'amplitude du stick et limite la vitesse sur les diagonales, montée comprise.

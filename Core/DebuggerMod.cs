@@ -21,7 +21,7 @@ public sealed class DebuggerMod : MelonMod
             string dir = Path.Combine(game, "UserData", ModSettings.DataFolder);
             TraceLog.Open(dir);
             LocalInputGuard.Initialize(message => LoggerInstance.Warning(message));
-            GameplaySession.Initialize(message => LoggerInstance.Warning(message));
+            GameplaySession.Initialize(dir, message => LoggerInstance.Warning(message));
             ShortcutInput.Initialize(dir, message => LoggerInstance.Warning(message));
             ModMenuPanel.Initialize(dir);
             LoggerInstance.Msg("CSV: " + TraceLog.FilePath);
@@ -46,7 +46,8 @@ public sealed class DebuggerMod : MelonMod
         TraceLog.FlushIfDue();
         CasinoModes.Update();
         var shortcut = ModMenuPanel.Update();
-        GameplaySession.Update(ModMenuPanel.GameplayVisible, ModMenuPanel.IsOpen, ModMenuPanel.Failed, shortcut);
+        GameplaySession.Update(ModMenuPanel.GameplayVisible, ModMenuPanel.WorldVisible,
+            ModMenuPanel.IsOpen, ModMenuPanel.Failed, shortcut);
     }
     public override void OnGUI() => ModMenuPanel.Draw();
     public override void OnSceneWasUnloaded(int buildIndex, string sceneName)
@@ -62,7 +63,6 @@ public sealed class DebuggerMod : MelonMod
     {
         GameplaySession.End(shutdown: true);
         ModMenuPanel.Shutdown();
-        CasinoModes.Reset();
         TraceLog.Close();
     }
 }

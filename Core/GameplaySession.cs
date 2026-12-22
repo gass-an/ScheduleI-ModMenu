@@ -1,6 +1,8 @@
 using Il2CppFishNet;
 using Il2CppFishNet.Connection;
 using Il2CppScheduleOne.Persistence;
+using ScheduleI.ModMenu.Casino.Slots;
+using ScheduleI.ModMenu.Configuration;
 using ScheduleI.ModMenu.Player;
 using ScheduleI.ModMenu.World;
 using LocalPlayer = Il2CppScheduleOne.PlayerScripts.Player;
@@ -18,19 +20,33 @@ internal static class GameplaySession
     private static int attemptsLeft, consecutiveFailures;
 
     public static SessionAccess Access { get; } = new();
+    public static bool CanSetCasinoMode => playerReady && !failed && Access.CanEdit;
     public static string Status => failed ? "Réglages indisponibles. Consultez le journal."
         : !playerReady ? "En attente du joueur local."
         : !Access.CanEdit ? "Modifications réservées à l’hôte."
         : "Partie solo";
 
-    public static void Initialize(Action<string> warning) => warn = warning;
+    public static void Initialize(string directory, Action<string> warning)
+    {
+        warn = warning;
+        MovementPreferences.Initialize(Path.Combine(directory, ModSettings.MovementFile),
+            PlayerControls.Settings, warning);
+    }
 
-    public static void Run(GameplayAction action) =>
+    public static void Run(GameplayAction action)
+    {
+        if (!Access.CanEdit) return;
+        if (CasinoModes.SelectMode(CasinoModes.CurrentMode, action) is CasinoModes.Mode mode)
+        {
+            if (CanSetCasinoMode) CasinoModes.SetMode(mode);
+            return;
+        }
         GameplayActions.Run(action, Access,
             PlayerControls.Available || action == GameplayAction.ResetPlayer ? PlayerControls.Settings : null,
             WorldClock.CanEdit ? WorldClock.Rate : null);
+    }
 
-    public static void Update(bool showControls, bool menuOpen, bool menuFailed, GameplayAction? shortcut)
+    public static void Update(bool showControls, bool showWorld, bool menuOpen, bool menuFailed, GameplayAction? shortcut)
     {
         // Le nettoyage doit pouvoir aboutir même si le menu est fermé ou suspendu.
         if (attemptsLeft > 0)
@@ -38,10 +54,16 @@ internal static class GameplaySession
             Restore();
             return;
         }
-        bool requested = showControls || shortcut.HasValue;
-        if (failed || (session is null && !requested)) return;
+        bool requested = showControls || shortcut.HasValue || WorldWeather.Requested;
+        // Les préférences doivent s'appliquer même si F8 n'a jamais été utilisé.
+        if (failed || (session is null && !requested && !PlayerControls.Active)) return;
         try
         {
+            // Avant le chargement, InstanceFinder peut journaliser l'absence de
+            // NetworkManager à chaque appel. Une connexion connue reste surveillée.
+            if (session is null && (!LoadManager.InstanceExists || !LoadManager.Instance.IsGameLoaded
+                || LoadManager.Instance.IsLoading || LocalPlayer.Local == null)) return;
+
             // Une réapparition peut remplacer Player.Local sans changer la
             // connexion FishNet. Une reconnexion doit toujours repartir à zéro.
             var client = InstanceFinder.IsClient ? InstanceFinder.ClientManager : null;
@@ -54,12 +76,18 @@ internal static class GameplaySession
             }
             session = connection;
             // Sans réglage actif, il suffit de surveiller la déconnexion.
-            if (!requested && !PlayerControls.Active && !WorldClock.Active) return;
+            if (!requested && !PlayerControls.Active && !WorldClock.Active
+                && CasinoModes.CurrentMode == CasinoModes.Mode.Normal) return;
 
             // Surveiller le groupe y compris entre la mort et la réapparition.
             bool host = InstanceFinder.IsHost;
             UpdateAccess(host);
-            if (!Access.CanEdit) PlayerControls.Reset();
+            if (!Access.CanEdit)
+            {
+                if (CasinoModes.CurrentMode != CasinoModes.Mode.Normal) CasinoModes.SetMode(CasinoModes.Mode.Normal);
+                PlayerControls.Settings.Mode = MovementMode.Walk;
+                PlayerControls.Suspend();
+            }
             var player = LocalPlayer.Local;
             if (menuFailed || player == null || !player.IsClientInitialized || !player.IsOwner
                 || (host && !player.IsServerInitialized) || !LoadManager.InstanceExists
@@ -67,15 +95,18 @@ internal static class GameplaySession
             {
                 playerReady = false;
                 PlayerControls.Suspend();
+                WorldWeather.Reset();
                 if (WorldClock.CanEdit || WorldClock.Active) WorldClock.Reset();
                 return;
             }
             playerReady = true;
             if (Access.CanEdit && (requested || PlayerControls.Active)) PlayerControls.Update(player, menuOpen);
             if (requested || WorldClock.Active) WorldClock.Update(Access.CanEdit && !player.IsSleeping);
+            if (showWorld || WorldWeather.Requested)
+                WorldWeather.Update(Access.CanEdit && !player.IsSleeping, warn);
 
-            // Comme les clics IMGUI, le raccourci ne modifie que les réglages.
-            // Leur application repasse par la vérification des participants à la frame suivante.
+            // Seul le raccourci du menu échappe à la vérification des participants.
+            // ModMenuPanel l'a déjà consommé avant ce point.
             if (!menuOpen && shortcut is GameplayAction action && PlayerControls.CanAcceptInput())
                 Run(action);
             consecutiveFailures = 0;
@@ -139,7 +170,7 @@ internal static class GameplaySession
         consecutiveFailures = 0;
         roster.Clear();
         Access.Update(0, false);
-        PlayerControls.Settings.Reset();
+        PlayerControls.Settings.Mode = MovementMode.Walk;
         if (attemptsLeft == 0) attemptsLeft = MaxRestoreAttempts;
         Restore();
         // Il n'y aura plus de OnUpdate après le déchargement du mod.
@@ -149,6 +180,8 @@ internal static class GameplaySession
     private static void Restore()
     {
         attemptsLeft--;
+        CasinoModes.Reset();
+        WorldWeather.Reset();
         bool error = false;
         try { PlayerControls.Suspend(); }
         catch (Exception ex)

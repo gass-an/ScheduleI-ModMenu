@@ -6,7 +6,8 @@ namespace ScheduleI.ModMenu.Core;
 internal enum GameplayAction
 {
     ToggleFly, ToggleNoclip, WalkUp, WalkDown, FlightUp, FlightDown,
-    JumpUp, JumpDown, ResetPlayer, ToggleFreeze, TimeUp, TimeDown, ResetTime
+    JumpUp, JumpDown, ResetPlayer, ToggleFreeze, TimeUp, TimeDown, ResetTime,
+    CasinoNormal, CasinoGains, CasinoJackpot, ToggleCasinoTarget, ToggleMenu
 }
 
 internal static class GameplayActions
@@ -27,8 +28,8 @@ internal static class GameplayActions
                 case GameplayAction.WalkDown: player.SetWalk(player.WalkMultiplier - MovementSettings.WalkStep); break;
                 case GameplayAction.FlightUp: player.SetFlight(player.FlightSpeed + MovementSettings.FlightStepSize); break;
                 case GameplayAction.FlightDown: player.SetFlight(player.FlightSpeed - MovementSettings.FlightStepSize); break;
-                case GameplayAction.JumpUp: player.Jump.Set(player.Jump.Multiplier + JumpHeight.Step); break;
-                case GameplayAction.JumpDown: player.Jump.Set(player.Jump.Multiplier - JumpHeight.Step); break;
+                case GameplayAction.JumpUp: player.SetJump(player.Jump.Multiplier + JumpHeight.Step); break;
+                case GameplayAction.JumpDown: player.SetJump(player.Jump.Multiplier - JumpHeight.Step); break;
                 case GameplayAction.ResetPlayer: player.Reset(); break;
             }
         }

@@ -10,6 +10,7 @@ internal static class ModSettings
     public const string DisableMoney = "disable-money-trace.txt";
     public const string WindowPositionFile = "menu-position.txt";
     public const string ShortcutsFile = "shortcuts.txt";
+    public const string MovementFile = "movement.txt";
     public const int MaxPendingRows = 20000;
     public const int FlushesPerSecond = 2;
 

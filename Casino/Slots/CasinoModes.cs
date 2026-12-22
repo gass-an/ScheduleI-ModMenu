@@ -8,9 +8,8 @@ using URandom = UnityEngine.Random;
 namespace ScheduleI.ModMenu.Casino.Slots;
 
 // Only operates on the fictional slot machines in a private test game.
-internal static class CasinoModes
+internal static partial class CasinoModes
 {
-    internal enum Mode { Normal, Me, Everyone, JackpotMe, JackpotEveryone }
     private static Mode mode = Mode.Normal;
     private static readonly HashSet<string> Installed = new();
     private static readonly PropertyInfo? ServerProperty = typeof(SlotMachine).GetProperty(
@@ -40,9 +39,6 @@ internal static class CasinoModes
         public Spin? Parent;
     }
 
-    private static bool IsMe(Mode value) => value == Mode.Me || value == Mode.JackpotMe;
-    private static bool IsJackpot(Mode value) => value == Mode.JackpotMe || value == Mode.JackpotEveryone;
-    private static bool IsEveryone(Mode value) => value == Mode.Everyone || value == Mode.JackpotEveryone;
     public static void MarkHook(string name) => Installed.Add(name);
     private static bool MeReady => EveryoneReady && Installed.Contains("HandleInteracted");
     private static bool EveryoneReady => ServerProperty != null && Installed.Contains("RpcLogic___SendStartSpin_2681120339") && Installed.Contains("GetRandomSymbol") && Installed.Contains("RpcLogic___StartSpin_2659526290");
@@ -56,9 +52,12 @@ internal static class CasinoModes
     internal static void Say(string text) { try { log?.Invoke(text); } catch { } }
     private static bool IsServer(SlotMachine machine) => ServerProperty?.GetValue(machine) is true;
     private static bool MainThread => Environment.CurrentManagedThreadId == mainThread;
+    internal static bool Available(Mode value) =>
+        (!IsMe(value) || MeReady) && (!IsEveryone(value) || EveryoneReady);
+
     internal static void SetMode(Mode value)
     {
-        if ((IsMe(value) && !MeReady) || (IsEveryone(value) && !EveryoneReady))
+        if (!Available(value))
         { last = "Mode indisponible : hook ou autorite serveur"; return; }
         mode = value;
         last = "Mode : " + ModeName(value);
@@ -190,5 +189,10 @@ internal static class CasinoModes
             Say("Incomplete symbol sequence: " + s.Count);
         }
     }
-    public static void Reset() { mode=Mode.Normal; current=null; local=null; }
+    public static void Reset()
+    {
+        if (mode != Mode.Normal) SetMode(Mode.Normal);
+        current = null;
+        local = null;
+    }
 }

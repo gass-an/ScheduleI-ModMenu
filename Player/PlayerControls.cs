@@ -281,16 +281,9 @@ internal static class PlayerControls
         }
     }
 
-    public static void Reset()
-    {
-        Settings.Reset();
-        Suspend();
-    }
-
     public static void Suspend()
     {
-        // Les réglages appartiennent à la session. Seuls les effets et les
-        // références au personnage sont libérés lors d'une interruption.
+        // Une suspension temporaire libère les effets et conserve aussi le mode.
         if (movement is null && !Settings.Jump.Applied && speedStack == null) return;
         try { StopFlight(forced: true); }
         finally

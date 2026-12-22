@@ -69,9 +69,15 @@ internal sealed class ShortcutBindings
             }
             return null;
         }
+        if (this[GameplayAction.ToggleMenu] is string toggle && pressed(toggle))
+        {
+            // Le clic d'ouverture ne doit pas activer le bouton qui apparaît sous la souris.
+            if (!menuOpen) consumedFrame = frame;
+            return GameplayAction.ToggleMenu;
+        }
         if (menuOpen) return null;
         foreach (var (action, button) in bindings)
-            if (pressed(button)) return action;
+            if (action != GameplayAction.ToggleMenu && pressed(button)) return action;
         return null;
     }
 

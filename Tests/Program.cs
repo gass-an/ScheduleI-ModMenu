@@ -4,6 +4,7 @@ using ScheduleI.ModMenu.Configuration;
 using ScheduleI.ModMenu.Core;
 using ScheduleI.ModMenu.Player;
 using ScheduleI.ModMenu.World;
+using SlotMode = ScheduleI.ModMenu.Casino.Slots.CasinoModes.Mode;
 
 static void Check(bool condition, string message)
 {
@@ -112,11 +113,95 @@ try
         && bindings[GameplayAction.FlightDown] == "MouseBack", "Removed, replaced and recovered shortcuts");
     Check(bindings[GameplayAction.WalkUp] == null && bindings[GameplayAction.WalkDown] == null
         && bindings[GameplayAction.JumpUp] == null && bindings[GameplayAction.TimeUp] == null, "Invalid bindings ignored");
+
+    bindings = new ShortcutBindings(new[] { "A", "B", "MouseLeft", "MouseBack", "MouseForward", "F8", "Escape" });
+    Check(bindings.TryBind(GameplayAction.ToggleMenu, "MouseBack", out _)
+        && bindings.TryBind(GameplayAction.CasinoNormal, "A", out _)
+        && bindings.TryBind(GameplayAction.CasinoGains, "B", out _)
+        && bindings.TryBind(GameplayAction.CasinoJackpot, "MouseForward", out _)
+        && bindings.TryBind(GameplayAction.ToggleCasinoTarget, "MouseLeft", out _), "Menu and casino bindings");
+    Check(!bindings.TryBind(GameplayAction.ToggleMenu, "F8", out _)
+        && !bindings.TryBind(GameplayAction.ToggleMenu, "Escape", out _)
+        && !bindings.TryBind(GameplayAction.ToggleMenu, "B", out var reserved) && reserved == GameplayAction.CasinoGains,
+        "Reserved menu keys and conflicts");
+    bindings.Save(shortcutFile);
+    bindings.Remove(GameplayAction.ToggleMenu);
+    bindings.Load(shortcutFile);
+    Check(Press("MouseBack", 10) == GameplayAction.ToggleMenu && bindings.BlockMenuClick(10)
+        && Press("MouseBack", 10, true) == null && Press("MouseBack", 11, true) == GameplayAction.ToggleMenu,
+        "Custom menu opens and closes once per press");
+    Check(Press("MouseForward", 12, true) == null && Press("MouseBack", 13, focused: false) == null,
+        "Casino disabled in menu, menu shortcut disabled without focus");
+    bindings.BeginCapture(GameplayAction.CasinoNormal, 14);
+    Check(Press("MouseBack", 15, true) == null && captures.Last() == ("MouseBack", GameplayAction.ToggleMenu)
+        && bindings[GameplayAction.CasinoNormal] == "A", "Capture takes priority over custom menu button");
+    bindings.BeginCapture(GameplayAction.ToggleMenu, 16);
+    Check(Press("MouseBack", 17, true) == null && bindings.BlockMenuClick(17) && Press("MouseBack", 17) == null,
+        "Rebinding the menu does not toggle it");
+
+    SlotMode mode = SlotMode.Normal;
+    void CasinoPress(string button, int frame)
+    {
+        var action = Press(button, frame) ?? throw new Exception("Missing casino shortcut");
+        mode = CasinoModes.SelectMode(mode, action) ?? mode;
+    }
+    CasinoPress("MouseLeft", 18);
+    Check(mode == SlotMode.Normal, "Target unavailable in normal mode");
+    CasinoPress("B", 19);
+    Check(mode == SlotMode.Me, "Gains defaults to local host");
+    CasinoPress("MouseLeft", 20);
+    CasinoPress("MouseForward", 21);
+    Check(mode == SlotMode.JackpotEveryone, "Jackpot keeps the target");
+    CasinoPress("MouseLeft", 22);
+    Check(mode == SlotMode.JackpotMe, "Toggle keeps jackpot");
+    CasinoPress("A", 23);
+    Check(mode == SlotMode.Normal && CasinoModes.SelectMode(mode, GameplayAction.ToggleMenu) == null,
+        "Normal mode, unrelated shortcut ignored");
 }
 finally
 {
     File.Delete(shortcutFile);
     File.Delete(shortcutFile + ".tmp");
+}
+
+string movementFile = Path.Combine(Path.GetTempPath(), $"mod-menu-movement-{Guid.NewGuid():N}.txt");
+try
+{
+    MovementSettings LoadMovement()
+    {
+        var settings = new MovementSettings();
+        MovementPreferences.Initialize(movementFile, settings, message => throw new Exception(message));
+        return settings;
+    }
+    var preferences = LoadMovement();
+    Check(!preferences.Modified && !File.Exists(movementFile), "Missing preferences use defaults");
+    preferences.Mode = MovementMode.Noclip;
+    preferences.SetWalk(1.75f);
+    preferences.SetFlight(16);
+    preferences.SetJump(2.25f);
+    var saved = File.ReadAllText(movementFile);
+    Check(saved.Contains("WalkMultiplier=1.75") && !saved.Contains("Noclip"), "Invariant, numeric preferences only");
+    preferences.Mode = MovementMode.Walk;
+    var nextSession = LoadMovement();
+    Check(nextSession.Mode == MovementMode.Walk && nextSession.WalkMultiplier == 1.75f
+        && nextSession.FlightSpeed == 16 && nextSession.Jump.Multiplier == 2.25f, "Restore in walk mode");
+    var host = new SessionAccess();
+    host.Update(1, false);
+    GameplayActions.Run(GameplayAction.JumpUp, host, nextSession, null);
+    Check(LoadMovement().Jump.Multiplier == 2.5f, "Save shortcut adjustment");
+    GameplayActions.Run(GameplayAction.ResetPlayer, host, nextSession, null);
+    Check(!LoadMovement().Modified, "Explicit reset also restores saved defaults");
+    File.WriteAllLines(movementFile, new[] { "WalkMultiplier=NaN", "FlightSpeed=200", "JumpMultiplier=1.5",
+        "Mode=Fly", "invalid", "WalkMultiplier=1,25", "JumpMultiplier=Infinity" });
+    var recovered = LoadMovement();
+    Check(recovered.Mode == MovementMode.Walk && recovered.WalkMultiplier == 1
+        && recovered.FlightSpeed == MovementSettings.MaxFlight && recovered.Jump.Multiplier == 1.5f,
+        "Ignore malformed preferences and bound valid values independently");
+}
+finally
+{
+    File.Delete(movementFile);
+    File.Delete(movementFile + ".tmp");
 }
 
 var access = new SessionAccess();
@@ -306,6 +391,25 @@ jump.Apply(impulse, value => impulse = value, suspended: true);
 Check(!jump.Applied && impulse == 1 && jump.Multiplier == 4, "Retry temporary restoration");
 movement.Reset();
 
+var weather = new WeatherSelection(new[] { "clear", "foggy", "foggy", "", "heavyrain" }, "foggy");
+Check(weather.Count == 3 && weather.Selected == "foggy", "Select the current native weather sequence");
+weather.Cycle(1);
+Check(weather.Selected == "heavyrain", "Next weather sequence");
+weather.Cycle(1);
+Check(weather.Selected == "clear", "Wrap weather choices");
+weather.Cycle(-1);
+Check(weather.Selected == "heavyrain", "Previous weather sequence");
+var tutorial = new WeatherSelection(new[] { "tutorial" }, "clear");
+tutorial.Cycle(-1);
+Check(tutorial.Count == 1 && tutorial.Selected == "tutorial", "Only the scene's sequences are offered");
+var emptyWeather = new WeatherSelection(Array.Empty<string>(), null);
+emptyWeather.Cycle(1);
+Check(emptyWeather.Selected == null, "No invented weather when the scene has no sequences");
+Check(WeatherSelection.Describe("Clear", "Foggy", 0.5f).Contains("Brouillard")
+    && WeatherSelection.Describe("Clear", "Foggy", 0) == "Ciel dégagé"
+    && WeatherSelection.Describe("Clear", "Foggy", 1) == "Brouillard"
+    && WeatherSelection.Describe("Other", null, 0) == "Other", "Observe active and neighbouring profiles");
+
 Check(ClockRules.Format(7) == "00:07" && ClockRules.Format(2359) == "23:59", "HH:mm");
 Check(!ClockRules.IsEndOfNight(359) && ClockRules.IsEndOfNight(400)
     && ClockRules.IsEndOfNight(600) && !ClockRules.IsEndOfNight(601), "Night boundaries");
@@ -357,4 +461,4 @@ rate.ToggleFreeze();
 Check(rate.Value == 1, "Resume originally paused clock");
 rate.MarkApplied();
 Check(rate.RestoreValue(1) == 0, "Restore original pause");
-Console.WriteLine("OK - RNG, 216 combinations, CSV, menu position, shortcuts, session, movement, suspension, jump, noclip capsule, 1440 minutes, clock rate");
+Console.WriteLine("OK - RNG, 216 combinations, CSV, menu, shortcuts, casino, session, preferences, movement, suspension, jump, noclip capsule, 1440 minutes, clock rate, weather");

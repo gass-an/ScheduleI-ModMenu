@@ -1,4 +1,5 @@
 using Il2CppScheduleOne;
+using Il2CppScheduleOne.DevUtilities;
 using ScheduleI.ModMenu.Configuration;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -22,6 +23,7 @@ internal static class ShortcutInput
     public static GameplayAction? Conflict { get; private set; }
     public static string? Message { get; private set; }
     public static bool BlockMenuClick => Bindings.BlockMenuClick(Time.frameCount);
+    public static bool MenuUsesLeftClick => Bindings[GameplayAction.ToggleMenu] == "MouseLeft";
 
     public static void Initialize(string directory, Action<string> warning)
     {
@@ -66,14 +68,19 @@ internal static class ShortcutInput
 
     public static GameplayAction? Update(bool menuOpen)
     {
-        if (failed || (!Capturing.HasValue && (menuOpen || Bindings.Empty))) return null;
+        if (failed || (!Capturing.HasValue && (Bindings.Empty
+            || (menuOpen && Bindings[GameplayAction.ToggleMenu] == null)))) return null;
         try
         {
             bool focused = Application.isFocused;
             if (focused) RefreshDevices();
-            return Bindings.Poll(menuOpen, focused, Time.frameCount,
+            var action = Bindings.Poll(menuOpen, focused, Time.frameCount,
                 static id => controls.GetValueOrDefault(id)?.wasPressedThisFrame == true,
                 static (id, conflict) => OnCapture(id, conflict));
+            if (action == GameplayAction.ToggleMenu && !menuOpen
+                && (!GameInput.InstanceExists || GameInput.IsTyping || RebindActionUI.IsRebindingInProgress))
+                return null;
+            return action;
         }
         catch (Exception ex)
         {

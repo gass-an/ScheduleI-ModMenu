@@ -1,5 +1,36 @@
 # Historique des versions
 
+## 0.5.0
+
+### Joueur
+- Ajout du vol et du noclip avec vitesse réglable.
+- Réglage de la vitesse de déplacement et de la hauteur du saut.
+- Protection contre les volumes d'eau en noclip.
+- Conservation des paramètres après les interactions et les réapparitions.
+- Sauvegarde automatique des préférences de déplacement entre les lancements du jeu.
+
+### Monde
+- Affichage et modification de l'heure.
+- Réglage de la vitesse du temps, gel et reprise de l'horloge.
+- Modification de la météo à partir des séquences natives du jeu.
+- Rétablissement du cycle météorologique naturel.
+
+### Raccourcis
+- Raccourcis clavier et souris configurables pour les fonctionnalités Joueur, Monde et Casino.
+- Personnalisation de la touche d'ouverture du menu, avec F8 en secours.
+- Sauvegarde automatique des associations et détection des conflits.
+
+### Interface
+- Fermeture du menu avec Échap.
+- Suppression des onglets Debug et Paramètres.
+- Amélioration des dimensions et du défilement du menu.
+
+### Corrections et améliorations
+- Amélioration de la restauration des commandes et des collisions du joueur.
+- Sécurisation de la sortie du noclip.
+- Gestion des autorisations et des changements de participants en coopération.
+- Amélioration de la stabilité générale et enrichissement des tests automatisés.
+
 ## 0.4.2 - UI
 
 - Thème sombre et accents verts pour le menu IMGUI.
